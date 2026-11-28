@@ -4,18 +4,25 @@ import { createClient } from "@supabase/supabase-js";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   const key = serviceKey || anonKey;
 
-  if (!url || !key) {
+  if (!rawUrl || !key) {
     return NextResponse.json({
       supabaseConfigured: false,
-      hasUrl: Boolean(url),
+      hasUrl: Boolean(rawUrl),
       hasKey: Boolean(key),
       mode: "in-memory-fallback",
     });
+  }
+
+  let url = rawUrl;
+  try {
+    url = new URL(rawUrl).origin;
+  } catch {
+    // keep rawUrl to surface error
   }
 
   try {
