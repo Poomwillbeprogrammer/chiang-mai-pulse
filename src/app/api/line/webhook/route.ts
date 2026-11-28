@@ -169,13 +169,13 @@ export async function POST(req: NextRequest) {
 }
 
 async function replyLineMessages(replyToken: string, messages: Array<Record<string, unknown>>) {
-  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  const token = process.env.LINE_CHANNEL_ACCESS_TOKEN?.trim();
   if (!token) {
     console.log("[DEV MOCK LINE REPLY]", JSON.stringify(messages, null, 2));
     return;
   }
 
-  await fetch("https://api.line.me/v2/bot/message/reply", {
+  const res = await fetch("https://api.line.me/v2/bot/message/reply", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -186,4 +186,24 @@ async function replyLineMessages(replyToken: string, messages: Array<Record<stri
       messages,
     }),
   });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error("[LINE REPLY ERROR]", res.status, errText);
+    // Fallback to plain text if Flex payload is rejected
+    const altText = messages.map((m) => String(m.altText ?? m.text ?? "")).filter(Boolean).join("\n");
+    if (altText && messages.some((m) => m.type === "flex")) {
+      await fetch("https://api.line.me/v2/bot/message/reply", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          replyToken,
+          messages: [{ type: "text", text: altText }],
+        }),
+      });
+    }
+  }
 }
