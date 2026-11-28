@@ -29,6 +29,7 @@ export default function DashboardPage() {
   const [lastUpdated, setLastUpdated] = useState("");
   const [updatingHostId, setUpdatingHostId] = useState<string | null>(null);
   const [queueMessage, setQueueMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmVerifyHost, setConfirmVerifyHost] = useState<Host | null>(null);
 
   const fetchMetrics = useCallback(async () => {
     setRefreshing(true);
@@ -82,10 +83,12 @@ export default function DashboardPage() {
     return () => window.removeEventListener("painaidee-auth-change", handler);
   }, [fetchMetrics]);
 
-  async function handleToggleHostVerification(host: Host) {
-    if (host.verified && !window.confirm(`ยืนยันการระงับสิทธิ์ Verified ของ "${host.name}"?`)) {
-      return;
-    }
+  function handleToggleHostVerification(host: Host) {
+    setConfirmVerifyHost(host);
+  }
+
+  async function executeToggleHostVerification(host: Host) {
+    setConfirmVerifyHost(null);
     setUpdatingHostId(host.id);
     setQueueMessage(null);
     try {
@@ -524,6 +527,57 @@ export default function DashboardPage() {
             </table>
           </div>
         </section>
+      )}
+
+      {confirmVerifyHost && (
+        <div
+          className="auth-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmVerifyHost(null)}
+        >
+          <div className="auth-modal-card sheet sheet-pad" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              <h3 className="section-title">
+                {confirmVerifyHost.verified
+                  ? "ยืนยันการระงับสิทธิ์ Verified Host"
+                  : "ยืนยันการอนุมัติ Verified Host"}
+              </h3>
+              <span className={`pill ${confirmVerifyHost.verified ? "pill-amber" : "pill-jade"}`}>
+                {confirmVerifyHost.verified ? "ระงับสิทธิ์" : "ตรวจสอบเอกสาร"}
+              </span>
+            </div>
+
+            <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--ink-2)" }}>
+              {confirmVerifyHost.verified
+                ? "หากระงับสิทธิ์ ร้านค้านี้จะไม่สามารถเผยแพร่พิกัดลับใหม่ได้จนกว่าจะอนุมัติอีกครั้ง"
+                : "กรุณาตรวจสอบข้อมูลและเอกสารร้านค้าให้เรียบร้อยก่อนอนุมัติ เนื่องจาก Host ที่ผ่านการรับรองสามารถเผยแพร่พิกัดลับขึ้นหน้าแรกได้ทันที"}
+            </p>
+
+            <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.35rem", fontSize: "0.84rem" }}>
+              <div><strong>ชื่อร้านค้า:</strong> {confirmVerifyHost.name}</div>
+              <div><strong>ย่าน:</strong> {confirmVerifyHost.district}</div>
+              <div><strong>แพ็กเกจ:</strong> {PLAN_LABEL[confirmVerifyHost.plan ?? "free"] ?? "Free"}</div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setConfirmVerifyHost(null)}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${confirmVerifyHost.verified ? "btn-primary" : "btn-jade"}`}
+                onClick={() => executeToggleHostVerification(confirmVerifyHost)}
+              >
+                {confirmVerifyHost.verified ? "ยืนยันระงับสิทธิ์" : "ยืนยันอนุมัติ Verified"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

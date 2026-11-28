@@ -1398,6 +1398,115 @@ a {
   }
 }
 
+/* Simulated Payment / Upgrade Animation */
+.pay-sim-stage {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 1.25rem;
+}
+
+.pay-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--rule);
+  border-top-color: var(--terracotta);
+  border-radius: 999px;
+  animation: paySpin 0.75s linear infinite;
+}
+
+.pay-amount-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+
+.pay-debit-float {
+  position: absolute;
+  top: -0.2rem;
+  right: -3.2rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--terracotta);
+  animation: payDebitFloat 1.3s ease-out forwards;
+  pointer-events: none;
+}
+
+.pay-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.pay-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--jade);
+  border-radius: 999px;
+  animation: payProgressFill 1.3s ease-out forwards;
+}
+
+.pay-check-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--jade);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: payPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes paySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes payDebitFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes payProgressFill {
+  0% {
+    width: 8%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes payPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

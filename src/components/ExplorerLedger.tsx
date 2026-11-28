@@ -250,7 +250,34 @@ export function ExplorerLedger({
   const [activeSlide, setActiveSlide] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
   const [pendingClaimPulseId, setPendingClaimPulseId] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [confirmClaimPulseId, setConfirmClaimPulseId] = useState<string | null>(null);
   const touchStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function checkAuth() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active) {
+          setIsAuthenticated(Boolean(data.authenticated));
+        }
+      } catch {
+        // Ignore transient error
+      }
+    }
+    void checkAuth();
+    const handler = () => {
+      void checkAuth();
+    };
+    window.addEventListener("painaidee-auth-change", handler);
+    return () => {
+      active = false;
+      window.removeEventListener("painaidee-auth-change", handler);
+    };
+  }, []);
 
   useEffect(() => {
     if (spotlights.length <= 1 || carouselPaused) return;
@@ -469,6 +496,14 @@ export function ExplorerLedger({
     return `https://www.google.com/maps/dir/?api=1&origin=${first.lat},${first.lng}&destination=${last.lat},${last.lng}${waypoints ? `&waypoints=${waypoints}` : ""}&travelmode=driving`;
   }, [plannedTrip]);
 
+  function requestClaimPass(pulseId: string) {
+    if (!isAuthenticated) {
+      setPendingClaimPulseId(pulseId);
+      return;
+    }
+    setConfirmClaimPulseId(pulseId);
+  }
+
   async function claimPassFor(pulseId: string) {
     setClaimingId(pulseId);
     setCardErrors((prev) => ({ ...prev, [pulseId]: "" }));
@@ -480,6 +515,7 @@ export function ExplorerLedger({
       });
       const data = await res.json();
       if (res.status === 401) {
+        setIsAuthenticated(false);
         setPendingClaimPulseId(pulseId);
         return;
       }
@@ -605,7 +641,7 @@ export function ExplorerLedger({
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => claimPassFor(currentSpotlight.pulse.id)}
+                      onClick={() => requestClaimPass(currentSpotlight.pulse.id)}
                       disabled={
                         claimingId === currentSpotlight.pulse.id ||
                         currentSpotlight.pulse.claimedPasses >= currentSpotlight.pulse.maxPasses
@@ -871,7 +907,7 @@ export function ExplorerLedger({
                         type="button"
                         className="btn btn-primary btn-sm"
                         style={{ width: "100%" }}
-                        onClick={() => claimPassFor(pulse.id)}
+                        onClick={() => requestClaimPass(pulse.id)}
                         disabled={claimingId === pulse.id}
                       >
                         <TicketIcon width={13} height={13} />
@@ -1024,7 +1060,7 @@ export function ExplorerLedger({
                         type="button"
                         className="btn btn-primary btn-sm"
                         style={{ whiteSpace: "nowrap" }}
-                        onClick={() => claimPassFor(pulse.id)}
+                        onClick={() => requestClaimPass(pulse.id)}
                         disabled={claimingId === pulse.id || remaining === 0}
                       >
                         <TicketIcon width={13} height={13} />
@@ -1053,11 +1089,65 @@ export function ExplorerLedger({
         )}
       </section>
 
+      {(() => {
+        const confirmPulse = confirmClaimPulseId
+          ? pulses.find((p) => p.id === confirmClaimPulseId)
+          : null;
+        if (!confirmPulse) return null;
+        return (
+          <div
+            className="auth-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setConfirmClaimPulseId(null)}
+          >
+            <div className="auth-modal-card sheet sheet-pad" onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                <h3 className="section-title">ยืนยันการรับสิทธิ์ Pass</h3>
+                <span className="pill pill-jade">1 สิทธิ์ / พิกัดลับ</span>
+              </div>
+
+              <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.35rem", fontSize: "0.85rem" }}>
+                <div><strong>สถานที่:</strong> {confirmPulse.title}</div>
+                <div><strong>ย่าน:</strong> {confirmPulse.district} · {confirmPulse.startsAt}–{confirmPulse.endsAt}</div>
+                <div><strong>สิทธิพิเศษ:</strong> {confirmPulse.passPerk}</div>
+              </div>
+
+              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--ink-2)" }}>
+                ต้องการใช้สิทธิ์รับ Pass ของพิกัดลับนี้ใช่หรือไม่? (จำกัด 1 สิทธิ์ต่อพิกัดลับ สูงสุด 5 Pass ต่อชั่วโมง และมีอายุใช้งาน 4 ชั่วโมง)
+              </p>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setConfirmClaimPulseId(null)}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const targetId = confirmPulse.id;
+                    setConfirmClaimPulseId(null);
+                    void claimPassFor(targetId);
+                  }}
+                >
+                  ยืนยันรับ Pass
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       <ExplorerAuthModal
         open={pendingClaimPulseId !== null}
         pulseTitle={pulses.find((p) => p.id === pendingClaimPulseId)?.title}
         onClose={() => setPendingClaimPulseId(null)}
         onSuccess={() => {
+          setIsAuthenticated(true);
           const targetId = pendingClaimPulseId;
           setPendingClaimPulseId(null);
           if (targetId) {

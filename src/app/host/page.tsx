@@ -70,6 +70,26 @@ const TIER_CARDS: {
   },
 ];
 
+type HostConfirmState =
+  | { type: "verify_pass"; code: string }
+  | { type: "publish_pulse" }
+  | {
+      type: "upgrade_plan";
+      plan: SubscriptionPlan;
+      phase: "confirm" | "charging" | "success";
+      receiptText?: string;
+    }
+  | null;
+
+const CATEGORY_LABEL_TH: Record<Pulse["category"], string> = {
+  cafe: "คาเฟ่",
+  art: "ศิลปะ & แกลเลอรี",
+  workshop: "เวิร์กชอป",
+  music: "ดนตรี",
+  market: "ตลาด & ของกิน",
+  nature: "ธรรมชาติ",
+};
+
 function HostPortalContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code")?.toUpperCase() ?? "";
@@ -112,6 +132,7 @@ function HostPortalContent() {
 
   const [requestVerifyLoading, setRequestVerifyLoading] = useState(false);
   const [requestVerifyNotice, setRequestVerifyNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirmState, setConfirmState] = useState<HostConfirmState>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -158,15 +179,22 @@ function HostPortalContent() {
   const activeHostPulseCount = pulses.filter((p) => p.hostId === effectiveHostId).length;
   const spotlightDaysRemaining = getSpotlightDaysRemaining(activeHost?.spotlightExpiresAt);
 
-  async function handleVerifyPass(e: FormEvent) {
+  function handleVerifyPass(e: FormEvent) {
     e.preventDefault();
+    const trimmed = passCode.trim().toUpperCase();
+    if (!trimmed) return;
+    setConfirmState({ type: "verify_pass", code: trimmed });
+  }
+
+  async function executeVerifyPass(code: string) {
+    setConfirmState(null);
     setVerifyLoading(true);
     setVerifyResult(null);
     try {
       const res = await fetch("/api/passes/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passCode }),
+        body: JSON.stringify({ passCode: code }),
       });
       const data = await res.json();
       if (!res.ok || !data.valid) {
@@ -190,24 +218,43 @@ function HostPortalContent() {
     }
   }
 
-  async function handleUpgradePlan(plan: SubscriptionPlan) {
+  function openUpgradeConfirm(plan: SubscriptionPlan) {
     if (!effectiveHostId) return;
+    setConfirmState({ type: "upgrade_plan", plan, phase: "confirm" });
+  }
+
+  async function executeUpgradePlan(plan: SubscriptionPlan) {
+    if (!effectiveHostId) return;
+    const tierInfo = TIER_CARDS.find((t) => t.id === plan);
+    const isPaid = (tierInfo?.priceThb ?? 0) > 0;
+
     setUpgradeLoading(plan);
     setUpgradeNotice(null);
+    if (isPaid) {
+      setConfirmState({ type: "upgrade_plan", plan, phase: "charging" });
+    } else {
+      setConfirmState(null);
+    }
+
     try {
-      const res = await fetch("/api/subscriptions", {
+      const fetchPromise = fetch("/api/subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hostId: effectiveHostId, plan }),
       });
+
+      const [res] = isPaid
+        ? await Promise.all([fetchPromise, new Promise((resolve) => setTimeout(resolve, 1350))])
+        : [await fetchPromise];
+
       const data = await res.json();
       if (!res.ok) {
         setUpgradeNotice({ ok: false, text: data.error ?? "อัปเกรดแพ็กเกจไม่สำเร็จ" });
+        setConfirmState(null);
         return;
       }
       const updated = data.host as Host;
       setHosts((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
-      const tierInfo = TIER_CARDS.find((t) => t.id === plan);
       const grantedDays = typeof data.spotlightDays === "number" ? data.spotlightDays : (tierInfo?.spotlightDays ?? 0);
       const spotlightMsg =
         grantedDays === 0
@@ -222,8 +269,17 @@ function HostPortalContent() {
       if (publishResult?.isQuotaExceeded) {
         setPublishResult(null);
       }
+      if (isPaid) {
+        setConfirmState({
+          type: "upgrade_plan",
+          plan,
+          phase: "success",
+          receiptText: `อัปเกรดเป็น ${tierInfo?.label ?? plan} (${tierInfo?.priceThb ?? 0} THB/เดือน) เรียบร้อยแล้ว · ไม่มีการตัดเงินจริง`,
+        });
+      }
     } catch {
       setUpgradeNotice({ ok: false, text: "ไม่สามารถเชื่อมต่อ API ได้" });
+      setConfirmState(null);
     } finally {
       setUpgradeLoading(null);
     }
@@ -254,8 +310,13 @@ function HostPortalContent() {
     }
   }
 
-  async function handlePublishPulse(e: FormEvent) {
+  function handlePublishPulse(e: FormEvent) {
     e.preventDefault();
+    setConfirmState({ type: "publish_pulse" });
+  }
+
+  async function executePublishPulse() {
+    setConfirmState(null);
     setPublishLoading(true);
     setPublishResult(null);
     try {
@@ -505,7 +566,7 @@ function HostPortalContent() {
                   type="button"
                   className={`btn btn-sm ${isCurrent ? "btn-outline" : tier.id === "pro" ? "btn-primary" : "btn-jade"}`}
                   disabled={isCurrent || upgradeLoading !== null || !activeHost}
-                  onClick={() => handleUpgradePlan(tier.id)}
+                  onClick={() => openUpgradeConfirm(tier.id)}
                 >
                   {isCurrent
                     ? "กำลังใช้งานอยู่"
@@ -775,7 +836,7 @@ function HostPortalContent() {
                     type="button"
                     className="btn btn-primary btn-sm"
                     disabled={upgradeLoading !== null}
-                    onClick={() => handleUpgradePlan(currentPlan === "free" ? "pro" : "city_partner")}
+                    onClick={() => openUpgradeConfirm(currentPlan === "free" ? "pro" : "city_partner")}
                   >
                     Demo Upgrade เป็น {currentPlan === "free" ? "Pro (299 THB/mo)" : "City Partner (990 THB/mo)"} ทันที
                   </button>
@@ -833,6 +894,167 @@ function HostPortalContent() {
           </table>
         </div>
       </section>
+
+      {confirmState && (
+        <div
+          className="auth-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (confirmState.type === "upgrade_plan" && confirmState.phase === "charging") return;
+            setConfirmState(null);
+          }}
+        >
+          <div className="auth-modal-card sheet sheet-pad" onClick={(e) => e.stopPropagation()}>
+            {confirmState.type === "verify_pass" && (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
+                  <h3 className="section-title">ยืนยันการตัดสิทธิ์ Pass</h3>
+                  <span className="pill pill-amber">ใช้ได้ 1 ครั้ง</span>
+                </div>
+                <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--ink-2)" }}>
+                  กรุณาตรวจสอบรหัส Pass ก่อนกดยืนยัน เมื่อตัดสิทธิ์แล้วจะไม่สามารถย้อนกลับได้
+                </p>
+                <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.35rem" }}>
+                  <div className="muted" style={{ fontSize: "0.76rem" }}>รหัส Pass ที่กำลังตรวจสอบ</div>
+                  <div className="mono" style={{ fontSize: "1.2rem", fontWeight: 700, letterSpacing: "0.08em" }}>
+                    {confirmState.code}
+                  </div>
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmState(null)}>
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-jade btn-sm"
+                    onClick={() => executeVerifyPass(confirmState.code)}
+                  >
+                    ยืนยันตัดสิทธิ์ Pass
+                  </button>
+                </div>
+              </>
+            )}
+
+            {confirmState.type === "publish_pulse" && (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
+                  <h3 className="section-title">ยืนยันการสร้างพิกัดลับ</h3>
+                  <span className="pill pill-jade">ตรวจสอบข้อมูล</span>
+                </div>
+                <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--ink-2)" }}>
+                  ตรวจสอบรายละเอียดพิกัดลับก่อนส่งผ่านระบบ Verified Host + Anti-Scam Gate
+                </p>
+                <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.4rem", fontSize: "0.84rem" }}>
+                  <div><strong>ร้านค้า:</strong> {activeHost?.name ?? effectiveHostId}</div>
+                  <div><strong>ชื่อพิกัดลับ:</strong> {title}</div>
+                  <div>
+                    <strong>ย่าน / พื้นที่:</strong> {district} · {CATEGORY_LABEL_TH[category]} ({setting === "indoor" ? "ในร่ม" : "กลางแจ้ง"}) · {startsAt}–{endsAt}
+                  </div>
+                  <div><strong>สิทธิ์ Pass:</strong> {passPerk}</div>
+                  <div><strong>จำนวน Pass สูงสุด:</strong> <span className="mono">{maxPasses}</span> สิทธิ์</div>
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmState(null)}>
+                    กลับไปแก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={executePublishPulse}
+                  >
+                    ยืนยันสร้างพิกัดลับ
+                  </button>
+                </div>
+              </>
+            )}
+
+            {confirmState.type === "upgrade_plan" && (() => {
+              const targetTier = TIER_CARDS.find((t) => t.id === confirmState.plan) ?? TIER_CARDS[0];
+              if (confirmState.phase === "charging") {
+                return (
+                  <div className="pay-sim-stage">
+                    <div className="pay-spinner" aria-hidden="true" />
+                    <div className="pay-amount-wrap">
+                      <span className="mono" style={{ fontSize: "1.65rem", fontWeight: 700 }}>
+                        ฿{targetTier.priceThb}
+                      </span>
+                      <span className="mono pay-debit-float">-฿{targetTier.priceThb}</span>
+                    </div>
+                    <div className="pay-progress-track" aria-hidden="true">
+                      <div className="pay-progress-fill" />
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                      กำลังจำลองการตัดยอดอัปเกรดเป็น {targetTier.label}...
+                    </div>
+                    <span className="pill pill-amber">Prototype Billing · ไม่มีการตัดเงินจริง</span>
+                  </div>
+                );
+              }
+
+              if (confirmState.phase === "success") {
+                return (
+                  <div className="pay-sim-stage">
+                    <div className="pay-check-badge" aria-hidden="true">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </div>
+                    <h3 className="section-title" style={{ margin: 0 }}>จำลองการชำระเงินสำเร็จ!</h3>
+                    <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--ink-2)" }}>
+                      {confirmState.receiptText}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-jade btn-sm"
+                      onClick={() => setConfirmState(null)}
+                    >
+                      เสร็จสิ้น
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                    <h3 className="section-title">ยืนยันการเปลี่ยนแพ็กเกจ</h3>
+                    <span className="pill pill-amber">Prototype Billing · ไม่ตัดเงินจริง</span>
+                  </div>
+                  <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.4rem", fontSize: "0.85rem" }}>
+                    <div><strong>ร้านค้า:</strong> {activeHost?.name ?? effectiveHostId}</div>
+                    <div>
+                      <strong>แพ็กเกจ:</strong> {currentTier.label} → <strong>{targetTier.label}</strong>
+                    </div>
+                    <div>
+                      <strong>ค่าบริการจำลอง:</strong>{" "}
+                      <span className="mono" style={{ fontWeight: 700 }}>
+                        {targetTier.priceThb === 0 ? "0 THB" : `${targetTier.priceThb} THB / เดือน`}
+                      </span>
+                    </div>
+                    <div>
+                      <strong>สิทธิ์ Hero Spotlight:</strong>{" "}
+                      {targetTier.spotlightDays > 0 ? `${targetTier.spotlightDays} วัน` : "ไม่มีโฆษณา Hero"}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setConfirmState(null)}>
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${targetTier.priceThb > 0 ? "btn-primary" : "btn-jade"}`}
+                      onClick={() => executeUpgradePlan(targetTier.id)}
+                    >
+                      {targetTier.priceThb > 0 ? "ยืนยันและจำลองชำระเงิน" : "ยืนยันเปลี่ยนเป็น Free"}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
