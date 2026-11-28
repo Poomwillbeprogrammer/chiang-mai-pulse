@@ -33,5 +33,9 @@ A platform operator who verifies Hosts, monitors city-wide PDPA audit logs, and 
 _Avoid_: Superuser, host
 
 **Subscription**:
-A Host's active service tier (`Free`, `Pro`, `City Partner`) that governs Pulse/Pass quotas and discovery priority.
+A Host's active service tier (`Free`, `Pro`, `City Partner`) that governs Pulse/Pass quotas, discovery priority, and Hero **Spotlight** duration (`0` / `7` / `30` days).
 _Avoid_: Billing, membership
+
+**Spotlight**:
+Time-limited top-of-page promotional placement for a verified `Pro` (7 days) or `City Partner` (30 days) Host's Pulse in the Hero carousel on the discovery page.
+_Avoid_: Banner ad, pop-up

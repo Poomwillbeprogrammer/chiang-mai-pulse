@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ClockIcon, ShieldCheckIcon, StoreIcon, TicketIcon } from "@/components/Icons";
+import { getSpotlightDaysRemaining, SPOTLIGHT_DAYS_BY_PLAN } from "@/lib/spotlight";
 import { Host, Pulse, SessionUser, SubscriptionPlan } from "@/types/domain";
 
 const DISTRICT_PRESETS: Record<string, { lat: number; lng: number }> = {
@@ -21,6 +23,7 @@ const TIER_CARDS: {
   priceThb: number;
   maxActivePulses: number | null;
   maxPassesPerPulse: number;
+  spotlightDays: number;
   bullets: string[];
 }[] = [
   {
@@ -29,7 +32,13 @@ const TIER_CARDS: {
     priceThb: 0,
     maxActivePulses: 1,
     maxPassesPerPulse: 20,
-    bullets: ["สูงสุด 1 พิกัดลับ", "ไม่เกิน 20 Pass / พิกัดลับ", "HMAC Check-in ฟรี"],
+    spotlightDays: SPOTLIGHT_DAYS_BY_PLAN.free,
+    bullets: [
+      "ไม่รวมโฆษณา Hero Spotlight (0 วัน)",
+      "สูงสุด 1 พิกัดลับ",
+      "ไม่เกิน 20 Pass / พิกัดลับ",
+      "HMAC Check-in ฟรี",
+    ],
   },
   {
     id: "pro",
@@ -37,7 +46,13 @@ const TIER_CARDS: {
     priceThb: 299,
     maxActivePulses: 5,
     maxPassesPerPulse: 100,
-    bullets: ["สูงสุด 5 พิกัดลับ", "สูงสุด 100 Pass / พิกัดลับ", "เหมาะกับคาเฟ่และแกลเลอรี"],
+    spotlightDays: SPOTLIGHT_DAYS_BY_PLAN.pro,
+    bullets: [
+      "ขึ้นโฆษณา Hero Spotlight ได้ 7 วัน",
+      "สูงสุด 5 พิกัดลับ",
+      "สูงสุด 100 Pass / พิกัดลับ",
+      "เหมาะกับคาเฟ่และแกลเลอรี",
+    ],
   },
   {
     id: "city_partner",
@@ -45,7 +60,13 @@ const TIER_CARDS: {
     priceThb: 990,
     maxActivePulses: null,
     maxPassesPerPulse: 500,
-    bullets: ["ไม่จำกัดจำนวนพิกัดลับ", "สูงสุด 500 Pass / พิกัดลับ", "เหมาะกับเทศกาลและชุมชน"],
+    spotlightDays: SPOTLIGHT_DAYS_BY_PLAN.city_partner,
+    bullets: [
+      "ขึ้นโฆษณา Hero Spotlight ได้ 30 วัน (แสดงก่อน Pro)",
+      "ไม่จำกัดจำนวนพิกัดลับ",
+      "สูงสุด 500 Pass / พิกัดลับ",
+      "เหมาะกับเทศกาลและชุมชน",
+    ],
   },
 ];
 
@@ -129,6 +150,7 @@ function HostPortalContent() {
   const currentPlan: SubscriptionPlan = activeHost?.plan ?? "free";
   const currentTier = TIER_CARDS.find((t) => t.id === currentPlan) ?? TIER_CARDS[0];
   const activeHostPulseCount = pulses.filter((p) => p.hostId === effectiveHostId).length;
+  const spotlightDaysRemaining = getSpotlightDaysRemaining(activeHost?.spotlightExpiresAt);
 
   async function handleVerifyPass(e: FormEvent) {
     e.preventDefault();
@@ -179,9 +201,16 @@ function HostPortalContent() {
       const updated = data.host as Host;
       setHosts((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
       const tierInfo = TIER_CARDS.find((t) => t.id === plan);
+      const grantedDays = typeof data.spotlightDays === "number" ? data.spotlightDays : (tierInfo?.spotlightDays ?? 0);
+      const spotlightMsg =
+        grantedDays === 0
+          ? "ปิดสิทธิ์โฆษณา Hero Spotlight แล้ว"
+          : updated.verified
+            ? `ขึ้นโฆษณา Hero Spotlight บนหน้าสำรวจพิกัดลับได้ ${grantedDays} วัน (อยู่สไลด์แรกทันที)`
+            : `ได้สิทธิ์โฆษณา Hero Spotlight ${grantedDays} วัน (จะแสดงบนหน้าแรกทันทีเมื่อ Admin อนุมัติ Verified)`;
       setUpgradeNotice({
         ok: true,
-        text: `เปลี่ยนแพ็กเกจเป็น ${tierInfo?.label ?? plan} เรียบร้อยแล้ว (${data.prototypeNotice})`,
+        text: `เปลี่ยนแพ็กเกจเป็น ${tierInfo?.label ?? plan} เรียบร้อยแล้ว — ${spotlightMsg} (${data.prototypeNotice})`,
       });
       if (publishResult?.isQuotaExceeded) {
         setPublishResult(null);
@@ -365,9 +394,24 @@ function HostPortalContent() {
             </div>
           </div>
 
-          <span className="pill pill-amber">
-            Prototype Billing: ไม่ตัดเงินจริง
-          </span>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.45rem" }}>
+            {activeHost && currentTier.spotlightDays > 0 && (
+              activeHost.verified ? (
+                <Link href="/" className="pill pill-jade">
+                  <span>
+                    Hero Spotlight เหลือ {spotlightDaysRemaining}/{currentTier.spotlightDays} วัน · ดูหน้าแรก
+                  </span>
+                </Link>
+              ) : (
+                <span className="pill pill-amber">
+                  สิทธิ์โฆษณา {currentTier.spotlightDays} วัน รอ Admin อนุมัติ Verified
+                </span>
+              )
+            )}
+            <span className="pill pill-amber">
+              Prototype Billing: ไม่ตัดเงินจริง
+            </span>
+          </div>
         </div>
 
         <div
@@ -403,6 +447,13 @@ function HostPortalContent() {
                   <div className="mono" style={{ fontSize: "1.25rem", fontWeight: 700 }}>
                     {tier.priceThb === 0 ? "0 THB" : `${tier.priceThb} THB`}
                     <span className="muted" style={{ fontSize: "0.76rem", fontWeight: 500 }}> / เดือน</span>
+                  </div>
+                  <div>
+                    <span className={`pill ${tier.spotlightDays > 0 ? "pill-terracotta" : ""}`}>
+                      {tier.spotlightDays > 0
+                        ? `โฆษณา Hero Spotlight: ${tier.spotlightDays} วัน`
+                        : "ไม่รวมโฆษณา Hero (0 วัน)"}
+                    </span>
                   </div>
                   <ul style={{ margin: "0.2rem 0 0", paddingLeft: "1.1rem", fontSize: "0.82rem", color: "var(--ink-2)", display: "grid", gap: "0.2rem" }}>
                     {tier.bullets.map((b) => (

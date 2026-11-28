@@ -1,6 +1,6 @@
 # Painaidee_CNX — Technical Specification (`SPEC.md`)
 
-> **Domain Language** (from `CONTEXT.md`): Always use **Explorer**, **Host**, **Pulse**, **Pass**, **Environment Snapshot**, **Trip**, **Admin**, and **Subscription** across code, APIs, DB tables, and UI.
+> **Domain Language** (from `CONTEXT.md`): Always use **Explorer**, **Host**, **Pulse**, **Pass**, **Environment Snapshot**, **Trip**, **Admin**, **Subscription**, and **Spotlight** across code, APIs, DB tables, and UI.
 
 ---
 
@@ -9,7 +9,7 @@
 | Requirement | Concrete Implementation in This Spec |
 | :--- | :--- |
 | **Judge 1: Cyber** | 1) **Zero Location Retention (PDPA)**: Explorer GPS (`lat`/`lng`) is processed strictly in RAM for distance calculation and never written to DB or logs.<br>2) **LINE Webhook Signature**: `x-line-signature` HMAC-SHA256 verification.<br>3) **Priority Cookie Auth & RBAC**: Zero-login Explorer discovery; HMAC-SHA256 signed `HttpOnly; SameSite=Lax` cookie (`painaidee_session`) enforced in `src/middleware.ts` & API routes for Host and Admin (IDOR ownership lock).<br>4) **Verified Hosts, Geo-Fence & Anti-Scam Filter**: Only verified Hosts can publish Pulses within Chiang Mai bounds with valid opening hours; descriptions are scanned for scam patterns.<br>5) **Signed Single-Use Passes**: HMAC-SHA256 signed, time-limited, single-use Pass codes with rate limiting. |
-| **Judge 2: Tech Business / Investor** | **B2B2C Footfall & Subscription Model**: Free for Explorers; Host **Subscription** tiers (`Free` 0 THB: 1 Pulse / 20 Passes; `Pro` 299 THB: 5 Pulses / 100 Passes + `Featured` +2 boost; `City Partner` 999 THB: unlimited Pulses / 500 Passes +3 boost) enforced via `402` quota gate. Unit cost **0 THB/mo** with Groq Free Tier (or **≤ 1 THB/Explorer/month** with Gemini fallback). |
+| **Judge 2: Tech Business / Investor** | **B2B2C Footfall & Subscription Model**: Free for Explorers; Host **Subscription** tiers (`Free` 0 THB: 1 Pulse / 20 Passes / 0d Spotlight; `Pro` 299 THB: 5 Pulses / 100 Passes / **7d Hero Spotlight** +2 boost; `City Partner` 990 THB: unlimited Pulses / 500 Passes / **30d Hero Spotlight** +3 boost) enforced via `402` quota gate. Unit cost **0 THB/mo** with Groq Free Tier (or **≤ 1 THB/Explorer/month** with Gemini fallback). |
 | **Judge 3: AI Tech Business** | **Context-Aware AI Matcher**: Combines live Explorer proximity (RAM), natural Thai intent (`parseExplorerIntent`), per-district Chiang Mai PM2.5 (`Environment Snapshot`), Traffic/Crowd Density (`โล่ง` / `คึกคัก` / `หนาแน่น`), and ethical Featured Host boost via **Groq Free Tier (`llama-3.1-8b-instant`, 0 THB)** → **Gemini 2.5 Flash-Lite** → deterministic fallback. |
 | **Judge 4: Normal People** | **Zero-Friction LINE OA**: No app download. Share location or type natural Thai in LINE → receive Lanna Field Guide Flex Message carousel (or multi-stop Trip) + claim instant Pass in < 30 seconds. |
 | **Twist A (Real Chiang Mai Data)** | Live Open-Meteo Air Quality API (`pm2_5` across 7 Chiang Mai districts, 15-min cache) + TomTom Traffic Flow (optional `TOMTOM_API_KEY`, 20-min cache, Peak-Hour Baseline fallback) + OpenStreetMap Overpass API + **20 Hosts (19 verified + 1 `host-unverified-demo`) & 26 real Pulses** across `นิมมาน`, `คูเมือง`, `สันติธรรม`, `ช้างม่อย`, `วัดเกต`, `สุเทพ`, `แม่ริม` with 7 local photos in `public/images/` (`hero-doi-suthep.jpg`, `cat-*.jpg`) + Google ratings/reviews + Google Maps deep links. |
@@ -277,7 +277,7 @@ Protected by `painaidee_session` (`host` or `admin` via `/login`):
    - Input for 12-char Pass Code + "ตรวจสอบและใช้สิทธิ์" button → calls `POST /api/passes/verify`.
    - Shows Jade **Verified & Redeemed** banner (with Pulse title & perk) or Crimson error banner (invalid / already used `409` / expired `410`).
 2. **Host Subscription Tier (`Free` / `Pro` / `City Partner`)**:
-   - Displays active tier, live Pulse/Pass quota usage, and instant demo upgrade switching via `POST /api/subscriptions`.
+   - Displays active tier, Hero Spotlight duration (`0` / `7` / `30` days) & remaining days, live Pulse/Pass quota usage, and instant demo upgrade switching via `POST /api/subscriptions`.
 3. **Publish New Pulse (สร้างกิจกรรมใหม่)**:
    - Bound to authenticated Host (`hostId` IDOR lock; Admin may choose any Host), with opening/closing hours, geo-fenced Chiang Mai district presets, and clear `402` (Quota), `403` (Unverified Host), and `400` (Geo-Fence / Anti-Scam) feedback.
 

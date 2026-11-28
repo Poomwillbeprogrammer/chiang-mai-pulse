@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowRightIcon,
   ClockIcon,
@@ -15,7 +15,13 @@ import {
   WindIcon,
 } from "@/components/Icons";
 import { InstantPassDesk } from "@/components/InstantPassDesk";
-import { CrowdLevel, EnvironmentSnapshot, Pulse, TrafficSnapshot } from "@/types/domain";
+import {
+  CrowdLevel,
+  EnvironmentSnapshot,
+  HeroSpotlightItem,
+  Pulse,
+  TrafficSnapshot,
+} from "@/types/domain";
 
 const DISTRICTS = ["ทุกย่าน", "นิมมาน", "คูเมือง", "ช้างม่อย", "สุเทพ", "แม่ริม", "สันติธรรม", "วัดเกต"];
 
@@ -221,10 +227,12 @@ export function ExplorerLedger({
   pulses,
   env,
   traffic,
+  spotlights = [],
 }: {
   pulses: Pulse[];
   env: EnvironmentSnapshot;
   traffic?: TrafficSnapshot;
+  spotlights?: HeroSpotlightItem[];
 }) {
   const [vibe, setVibe] = useState<(typeof VIBE_CHIPS)[number]["key"]>("all");
   const [districtFilter, setDistrictFilter] = useState("ทุกย่าน");
@@ -238,6 +246,35 @@ export function ExplorerLedger({
   const [cardPasses, setCardPasses] = useState<Record<string, string>>({});
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [openReviews, setOpenReviews] = useState<Record<string, boolean>>({});
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
+
+  useEffect(() => {
+    if (spotlights.length <= 1 || carouselPaused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % spotlights.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [spotlights.length, carouselPaused]);
+
+  const safeSlideIndex = spotlights.length > 0 ? activeSlide % spotlights.length : 0;
+  const currentSpotlight = spotlights[safeSlideIndex] ?? null;
+
+  function stepSlide(delta: number) {
+    if (spotlights.length <= 1) return;
+    setActiveSlide((prev) => (prev + delta + spotlights.length) % spotlights.length);
+  }
+
+  function scrollToPulseCard(pulseId: string) {
+    if (typeof document === "undefined") return;
+    const target = document.getElementById(`pulse-${pulseId}`);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
 
   const hasActiveFilters =
     search.trim() !== "" ||
@@ -436,32 +473,184 @@ export function ExplorerLedger({
 
   return (
     <div style={{ display: "grid", gap: "1.4rem" }}>
-      {/* Hero Split: Doi Suthep Terracotta Banner + Instant Pass Desk */}
+      {/* Hero Split: Paid Host Spotlight Carousel (or Doi Suthep Fallback) + Instant Pass Desk */}
       <section className="split-hero">
-        <div className="hero-banner">
-          <img
-            src="/images/hero-doi-suthep.jpg"
-            alt="วัดพระธาตุดอยสุเทพและทิวเขาเชียงใหม่"
-            className="hero-bg-img"
-          />
-          <div className="hero-scrim" aria-hidden="true" />
-          <div className="hero-content">
-            <div style={{ display: "grid", gap: "0.75rem" }}>
-              <h1 className="hero-title">วันนี้ไปแอ่วไหนดี?</h1>
-              <div className="hero-env-pill">
-                <WindIcon width={15} height={15} style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }} />
-                <span className="mono">{env.pm25} µg/m³</span>
-                <span>•</span>
-                <span style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }}>
-                  {env.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}
-                </span>
+        {currentSpotlight ? (
+          <div
+            className="hero-banner hero-spotlight-carousel"
+            onMouseEnter={() => setCarouselPaused(true)}
+            onMouseLeave={() => setCarouselPaused(false)}
+            onFocus={() => setCarouselPaused(true)}
+            onBlur={() => setCarouselPaused(false)}
+            aria-label="พิกัดลับแนะนำพิเศษ Hero Spotlight"
+          >
+            <img
+              src={currentSpotlight.pulse.imageUrl || `/images/cat-${currentSpotlight.pulse.category}.jpg`}
+              alt={currentSpotlight.pulse.title}
+              className="hero-bg-img"
+            />
+            <div className="hero-scrim hero-spotlight-scrim" aria-hidden="true" />
+            <div className="hero-content">
+              <div className="hero-spotlight-top">
+                <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.4rem" }}>
+                  <span
+                    className={
+                      currentSpotlight.plan === "city_partner"
+                        ? "hero-spotlight-tier-city"
+                        : "hero-spotlight-tier-pro"
+                    }
+                  >
+                    {currentSpotlight.plan === "city_partner"
+                      ? "Spotlight · City Partner"
+                      : "Spotlight · Pro"}
+                  </span>
+                  <div className="hero-env-pill">
+                    <WindIcon width={14} height={14} style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }} />
+                    <span className="mono">{env.pm25} µg/m³</span>
+                    <span>•</span>
+                    <span style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }}>
+                      {env.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}
+                    </span>
+                  </div>
+                  {currentSpotlight.pm25Advisory && (
+                    <span className="hero-spotlight-advisory">
+                      ฝุ่นสูง · พื้นที่กลางแจ้ง
+                    </span>
+                  )}
+                </div>
+
+                {spotlights.length > 1 && (
+                  <div className="hero-spotlight-controls">
+                    <span className="mono" style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.9)" }}>
+                      {safeSlideIndex + 1}/{spotlights.length}
+                    </span>
+                    <button
+                      type="button"
+                      className="hero-nav-btn"
+                      onClick={() => stepSlide(-1)}
+                      aria-label="สไลด์ก่อนหน้า"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      className="hero-nav-btn"
+                      onClick={() => stepSlide(1)}
+                      aria-label="สไลด์ถัดไป"
+                    >
+                      ›
+                    </button>
+                  </div>
+                )}
               </div>
-              <p style={{ margin: 0, fontSize: "0.92rem", color: "rgba(255,255,255,0.92)", maxWidth: "46ch" }}>
-                ค้นหาพิกัดลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
-              </p>
+
+              <div style={{ display: "grid", gap: "0.45rem" }}>
+                <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.45rem", fontSize: "0.8rem", color: "rgba(255,255,255,0.88)" }}>
+                  <span style={{ fontWeight: 700 }}>{currentSpotlight.hostName}</span>
+                  <span>•</span>
+                  <span>ย่าน{currentSpotlight.pulse.district}</span>
+                  <span>•</span>
+                  <span>{currentSpotlight.pulse.setting === "indoor" ? "ในร่ม (Indoor)" : "กลางแจ้ง"}</span>
+                  <span>•</span>
+                  <span className="mono">★ {(currentSpotlight.pulse.googleRating ?? 4.8).toFixed(1)}</span>
+                </div>
+
+                <h1 className="hero-title hero-spotlight-title">
+                  {currentSpotlight.pulse.title}
+                </h1>
+
+                <p style={{ margin: 0, fontSize: "0.9rem", color: "rgba(255,255,255,0.94)", maxWidth: "52ch" }}>
+                  สิทธิ์พิเศษ Pass: <strong>{currentSpotlight.pulse.passPerk}</strong>
+                </p>
+              </div>
+
+              <div className="hero-spotlight-footer">
+                <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.55rem" }}>
+                  {cardPasses[currentSpotlight.pulse.id] ? (
+                    <Link
+                      href={`/host?code=${cardPasses[currentSpotlight.pulse.id]}`}
+                      className="btn btn-jade btn-sm"
+                    >
+                      <span className="mono">{cardPasses[currentSpotlight.pulse.id]}</span>
+                      <span>เช็กอิน Host</span>
+                      <ArrowRightIcon />
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => claimPassFor(currentSpotlight.pulse.id)}
+                      disabled={
+                        claimingId === currentSpotlight.pulse.id ||
+                        currentSpotlight.pulse.claimedPasses >= currentSpotlight.pulse.maxPasses
+                      }
+                    >
+                      <TicketIcon width={14} height={14} />
+                      <span>
+                        {claimingId === currentSpotlight.pulse.id ? "กำลังออก Pass..." : "รับ Pass ทันที"}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="hero-secondary-btn"
+                    onClick={() => scrollToPulseCard(currentSpotlight.pulse.id)}
+                  >
+                    ดูพิกัดด้านล่าง
+                  </button>
+                </div>
+
+                {spotlights.length > 1 && (
+                  <div className="hero-dots" role="tablist" aria-label="เลือกพิกัดแนะนำใน Hero">
+                    {spotlights.map((item, idx) => (
+                      <button
+                        key={item.pulse.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={idx === safeSlideIndex}
+                        aria-label={`สไลด์ที่ ${idx + 1}: ${item.pulse.title}`}
+                        className={`hero-dot ${idx === safeSlideIndex ? "hero-dot-active" : ""}`}
+                        onClick={() => setActiveSlide(idx)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {cardErrors[currentSpotlight.pulse.id] && (
+                <div className="notice notice-crimson" style={{ marginTop: 0 }}>
+                  {cardErrors[currentSpotlight.pulse.id]}
+                </div>
+              )}
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="hero-banner">
+            <img
+              src="/images/hero-doi-suthep.jpg"
+              alt="วัดพระธาตุดอยสุเทพและทิวเขาเชียงใหม่"
+              className="hero-bg-img"
+            />
+            <div className="hero-scrim" aria-hidden="true" />
+            <div className="hero-content">
+              <div style={{ display: "grid", gap: "0.75rem" }}>
+                <h1 className="hero-title">วันนี้ไปแอ่วไหนดี?</h1>
+                <div className="hero-env-pill">
+                  <WindIcon width={15} height={15} style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }} />
+                  <span className="mono">{env.pm25} µg/m³</span>
+                  <span>•</span>
+                  <span style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }}>
+                    {env.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}
+                  </span>
+                </div>
+                <p style={{ margin: 0, fontSize: "0.92rem", color: "rgba(255,255,255,0.92)", maxWidth: "46ch" }}>
+                  ค้นหาพิกัดลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         <InstantPassDesk pulses={pulses} />
       </section>
@@ -702,7 +891,7 @@ export function ExplorerLedger({
               const crowdMeta = crowdLevel ? CROWD_META[crowdLevel] : null;
 
               return (
-                <article key={pulse.id} className="pulse-card">
+                <article key={pulse.id} id={`pulse-${pulse.id}`} className="pulse-card">
                   <div>
                     <div className="pulse-media">
                       <img

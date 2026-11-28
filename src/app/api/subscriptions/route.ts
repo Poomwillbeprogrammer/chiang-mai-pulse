@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
+import { SPOTLIGHT_DAYS_BY_PLAN } from "@/lib/spotlight";
 import { updateHostPlan } from "@/lib/store";
 import { SubscriptionPlan } from "@/types/domain";
 
@@ -58,6 +59,8 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     host,
+    spotlightDays: SPOTLIGHT_DAYS_BY_PLAN[plan],
+    spotlightExpiresAt: host.spotlightExpiresAt ?? null,
     prototypeNotice: "Prototype billing — no real charge",
   });
 }

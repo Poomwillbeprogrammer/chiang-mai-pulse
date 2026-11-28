@@ -19,6 +19,18 @@ export interface Host {
   contactLineId?: string;
   plan?: SubscriptionPlan;
   verificationRequested?: boolean;
+  spotlightExpiresAt?: string | null;
+  planUpdatedAt?: string | null;
+}
+
+export interface HeroSpotlightItem {
+  pulse: Pulse;
+  hostName: string;
+  plan: "pro" | "city_partner";
+  spotlightDaysRemaining: number;
+  spotlightExpiresAt: string;
+  planUpdatedAt?: string | null;
+  pm25Advisory: boolean;
 }
 
 export interface GoogleReview {

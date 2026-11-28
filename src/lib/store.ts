@@ -3,6 +3,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { SEED_HOSTS } from "@/data/hosts";
 import { SAMPLE_PULSES } from "@/data/pulses";
 import { signPass } from "@/lib/security";
+import { computeSpotlightExpiry } from "@/lib/spotlight";
 import { Host, Pass, Pulse, SubscriptionPlan, TelemetryEvent, TelemetryEventType } from "@/types/domain";
 
 interface MemoryStore {
@@ -77,7 +78,11 @@ function createInitialStore(): MemoryStore {
   ];
 
   return {
-    hosts: SEED_HOSTS.map((h) => ({ ...h })),
+    hosts: SEED_HOSTS.map((h) => ({
+      ...h,
+      spotlightExpiresAt: h.spotlightExpiresAt ?? computeSpotlightExpiry(h.plan ?? "free", now),
+      planUpdatedAt: h.planUpdatedAt ?? null,
+    })),
     pulses: SAMPLE_PULSES.map((p) => ({ ...p })),
     passes: seededPasses,
     telemetry: seededTelemetry,
@@ -112,17 +117,30 @@ export async function listHosts(): Promise<Host[]> {
       if (!error && data && data.length > 0) {
         return data.map((r) => {
           const memMatch = memHosts.find((h) => h.id === r.id);
+          const resolvedPlan = (r.plan as SubscriptionPlan | undefined) ?? memMatch?.plan ?? "free";
           return {
             id: r.id,
             name: r.name,
             verified: typeof r.verified === "boolean" ? r.verified : Boolean(memMatch?.verified),
             district: r.district,
             contactLineId: r.contact_line_id ?? memMatch?.contactLineId,
-            plan: (r.plan as SubscriptionPlan | undefined) ?? memMatch?.plan ?? "free",
+            plan: resolvedPlan,
             verificationRequested:
               typeof r.verification_requested === "boolean"
                 ? r.verification_requested
                 : Boolean(memMatch?.verificationRequested),
+            spotlightExpiresAt:
+              resolvedPlan === "free"
+                ? null
+                : r.spotlight_expires_at !== undefined
+                  ? r.spotlight_expires_at
+                  : (memMatch?.spotlightExpiresAt ?? computeSpotlightExpiry(resolvedPlan)),
+            planUpdatedAt:
+              resolvedPlan === "free"
+                ? null
+                : r.plan_updated_at !== undefined
+                  ? r.plan_updated_at
+                  : (memMatch?.planUpdatedAt ?? null),
           };
         });
       }
@@ -192,19 +210,36 @@ export async function updateHostPlan(
   hostId: string,
   plan: SubscriptionPlan
 ): Promise<Host | null> {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const spotlightExpiresAt = computeSpotlightExpiry(plan, nowMs);
+  const planUpdatedAt = plan === "free" ? null : nowIso;
+
   const store = getMemoryStore();
   const memHost = store.hosts.find((h) => h.id === hostId);
   if (memHost) {
     memHost.plan = plan;
+    memHost.spotlightExpiresAt = spotlightExpiresAt;
+    memHost.planUpdatedAt = planUpdatedAt;
   }
 
   const sb = getSupabaseClient();
   if (sb) {
     try {
-      await sb
+      const { error } = await sb
         .from("hosts")
-        .update({ plan })
+        .update({
+          plan,
+          spotlight_expires_at: spotlightExpiresAt,
+          plan_updated_at: planUpdatedAt,
+        })
         .eq("id", hostId);
+      if (error) {
+        await sb
+          .from("hosts")
+          .update({ plan })
+          .eq("id", hostId);
+      }
     } catch {
       // Column may not exist in older Supabase schema; keep in-memory plan
     }
