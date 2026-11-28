@@ -34,9 +34,24 @@ export async function GET() {
       });
     }
 
+    const testId = `health-${Date.now()}`;
+    const { error: insertErr } = await sb.from("passes").insert({
+      id: testId,
+      pulse_id: "pulse-baan-kang-wat",
+      explorer_hash: "healthcheck00000",
+      signature: `HC${Date.now().toString().slice(-10)}`,
+      issued_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 60000).toISOString(),
+    });
+    if (!insertErr) {
+      await sb.from("passes").delete().eq("id", testId);
+    }
+
     return NextResponse.json({
       supabaseConfigured: true,
       supabaseOk: true,
+      insertOk: !insertErr,
+      insertError: insertErr ? `${insertErr.code}: ${insertErr.message}` : null,
       keyPrefix: key.slice(0, 14),
       passesRowCount: count ?? 0,
     });
