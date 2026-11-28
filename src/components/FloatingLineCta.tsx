@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 const LINE_OA_URL =
-  process.env.NEXT_PUBLIC_LINE_OA_URL?.trim() || "https://line.me/R/ti/p/@painaidee_cnx";
+  process.env.NEXT_PUBLIC_LINE_OA_URL?.trim() || "https://line.me/R/ti/p/@303ehtcz";
 
 export function FloatingLineCta() {
   const [calloutHidden, setCalloutHidden] = useState(false);
