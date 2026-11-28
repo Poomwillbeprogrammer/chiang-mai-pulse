@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import {
   ArrowRightIcon,
   ClockIcon,
@@ -51,6 +51,129 @@ const CATEGORY_TH: Record<Pulse["category"], string> = {
   nature: "ธรรมชาติ",
 };
 
+const THAI_FILLER_WORDS = [
+  "ช่วยแนะนำ",
+  "อยากไป",
+  "อยากหา",
+  "มีอะไร",
+  "ที่ไหน",
+  "แนะนำ",
+  "หน่อย",
+  "อยาก",
+  "ร้าน",
+  "แถว",
+  "ย่าน",
+  "ครับ",
+  "ค่ะ",
+];
+
+const CATEGORY_SYNONYMS: Array<{ category: Pulse["category"]; keywords: string[] }> = [
+  { category: "cafe", keywords: ["กาแฟ", "คาเฟ่", "มัทฉะ", "ชา", "เครื่องดื่ม", "slow bar"] },
+  { category: "art", keywords: ["ศิลปะ", "อาร์ต", "นิทรรศการ", "แกลเลอรี", "ภาพถ่าย", "วาดรูป", "ผ้าทอ"] },
+  { category: "workshop", keywords: ["เวิร์กชอป", "ปั้น", "เซรามิก", "คราฟต์", "ทำมือ", "แกะยางลบ"] },
+  { category: "music", keywords: ["ดนตรี", "เพลง", "แจ๊ส", "อะคูสติก", "ฟังเพลง", "แผ่นเสียง"] },
+  { category: "market", keywords: ["ตลาด", "กาด", "ของกิน", "ชิม", "เดินชิม", "เกษตร"] },
+  { category: "nature", keywords: ["ธรรมชาติ", "ป่า", "ดอย", "สวน", "ต้นไม้", "เดินป่า"] },
+];
+
+const SETTING_SYNONYMS: Array<{ setting: Pulse["setting"]; keywords: string[] }> = [
+  { setting: "indoor", keywords: ["ในร่ม", "หลบฝุ่น", "ห้องแอร์", "แอร์"] },
+  { setting: "outdoor", keywords: ["กลางแจ้ง", "รับลม", "outdoor"] },
+];
+
+const DISTRICT_ALIASES: Record<string, string> = {
+  นิมมาน: "นิมมาน",
+  คูเมือง: "คูเมือง",
+  สันติธรรม: "สันติธรรม",
+  ช้างม่อย: "ช้างม่อย",
+  วัดเกต: "วัดเกต",
+  สุเทพ: "สุเทพ",
+  แม่ริม: "แม่ริม",
+  มช: "สุเทพ",
+  ท่าแพ: "คูเมือง",
+  บ้านข้างวัด: "สุเทพ",
+};
+
+function hasKeywordInText(text: string, spaceTokens: string[], kw: string): boolean {
+  // Avoid matching short "ชา" inside unrelated words like "ธรรมชาติ"
+  if (kw === "ชา") {
+    return (
+      spaceTokens.includes("ชา") ||
+      /(?:^|\s|ชิม|ดื่ม|จิบ|ร้าน|สาย|น้ำ)ชา(?=$|\s|เย็น|ร้อน|เขียว|ไทย|นม|อู่หลง|ดอกไม้|หอม)/.test(text)
+    );
+  }
+  return text.includes(kw);
+}
+
+function matchesNaturalQuery(pulse: Pulse, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+
+  const haystack = `${pulse.title} ${pulse.description} ${pulse.passPerk} ${pulse.district} ${CATEGORY_TH[pulse.category]} ${pulse.category}`.toLowerCase();
+  if (haystack.includes(q)) return true;
+
+  let cleaned = q;
+  for (const filler of THAI_FILLER_WORDS) {
+    cleaned = cleaned.split(filler).join(" ");
+  }
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+  if (!cleaned) return true;
+
+  const spaceTokens = cleaned.split(/\s+/).filter(Boolean);
+  const matchedTokens: string[] = [...spaceTokens];
+
+  for (const group of CATEGORY_SYNONYMS) {
+    for (const kw of group.keywords) {
+      if (hasKeywordInText(cleaned, spaceTokens, kw)) {
+        matchedTokens.push(kw);
+      }
+    }
+  }
+  for (const group of SETTING_SYNONYMS) {
+    for (const kw of group.keywords) {
+      if (cleaned.includes(kw)) {
+        matchedTokens.push(kw);
+      }
+    }
+  }
+  for (const alias of Object.keys(DISTRICT_ALIASES)) {
+    if (cleaned.includes(alias)) {
+      matchedTokens.push(alias);
+    }
+  }
+
+  const uniqueTokens = Array.from(new Set(matchedTokens));
+
+  return uniqueTokens.some((token) => {
+    if (haystack.includes(token)) return true;
+
+    for (const group of CATEGORY_SYNONYMS) {
+      if (group.keywords.includes(token)) {
+        if (pulse.category === group.category) return true;
+        if (
+          group.category === "cafe" &&
+          (haystack.includes("กาแฟ") || hasKeywordInText(haystack, haystack.split(/\s+/), "ชา"))
+        ) {
+          return true;
+        }
+      }
+    }
+
+    for (const group of SETTING_SYNONYMS) {
+      if (group.keywords.includes(token) && pulse.setting === group.setting) {
+        return true;
+      }
+    }
+
+    const mappedDistrict = DISTRICT_ALIASES[token];
+    if (mappedDistrict && pulse.district === mappedDistrict) {
+      return true;
+    }
+
+    return false;
+  });
+}
+
 function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   if (Number.isNaN(h) || Number.isNaN(m)) return 10 * 60;
@@ -79,14 +202,84 @@ export function ExplorerLedger({
   const [timeSlot, setTimeSlot] = useState<(typeof TIME_SLOTS)[number]["key"]>("all");
   const [tripHours, setTripHours] = useState<number>(0);
   const [search, setSearch] = useState("");
+  const [searchingIntent, setSearchingIntent] = useState(false);
 
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [cardPasses, setCardPasses] = useState<Record<string, string>>({});
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [openReviews, setOpenReviews] = useState<Record<string, boolean>>({});
 
+  const hasActiveFilters =
+    search.trim() !== "" ||
+    vibe !== "all" ||
+    districtFilter !== "ทุกย่าน" ||
+    timeSlot !== "all" ||
+    tripHours !== 0;
+
+  function resetFilters() {
+    setSearch("");
+    setVibe("all");
+    setDistrictFilter("ทุกย่าน");
+    setTimeSlot("all");
+    setTripHours(0);
+  }
+
+  async function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = search.trim();
+    if (!trimmed) return;
+
+    setSearchingIntent(true);
+    try {
+      const res = await fetch("/api/search/intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: trimmed }),
+      });
+      if (!res.ok) return;
+      const intent = (await res.json()) as {
+        district?: string | null;
+        vibe?: "cafe" | "art" | "music" | "workshop" | "market" | "nature" | null;
+        durationHours?: number | null;
+        preferIndoor?: boolean | null;
+      };
+
+      let appliedAny = false;
+
+      if (intent.district && DISTRICTS.includes(intent.district)) {
+        setDistrictFilter(intent.district);
+        appliedAny = true;
+      }
+
+      if (intent.vibe) {
+        if (intent.vibe === "cafe") setVibe("cafe");
+        else if (intent.vibe === "art" || intent.vibe === "workshop") setVibe("art");
+        else if (intent.vibe === "music") setVibe("music");
+        else if (intent.vibe === "market" || intent.vibe === "nature") setVibe("market");
+        appliedAny = true;
+      } else if (intent.preferIndoor === true) {
+        setVibe("indoor");
+        appliedAny = true;
+      }
+
+      if (typeof intent.durationHours === "number" && intent.durationHours > 0) {
+        const mappedHours = intent.durationHours <= 2 ? 2 : intent.durationHours <= 5 ? 4 : 8;
+        setTripHours(mappedHours);
+        appliedAny = true;
+      }
+
+      // Clear text query only if structured intent was extracted and literal text matching would yield 0 pulses
+      if (appliedAny && !pulses.some((p) => matchesNaturalQuery(p, trimmed))) {
+        setSearch("");
+      }
+    } catch {
+      // Keep instant local filter active if API fails
+    } finally {
+      setSearchingIntent(false);
+    }
+  }
+
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const slotObj = TIME_SLOTS.find((t) => t.key === timeSlot);
 
     return pulses
@@ -105,12 +298,7 @@ export function ExplorerLedger({
         const pEnd = toMinutes(p.endsAt);
         return pStart < slotObj.endMin && pEnd > slotObj.startMin;
       })
-      .filter((p) => {
-        if (!q) return true;
-        return `${p.title} ${p.description} ${p.passPerk} ${p.district} ${CATEGORY_TH[p.category]}`
-          .toLowerCase()
-          .includes(q);
-      })
+      .filter((p) => matchesNaturalQuery(p, search))
       .sort((a, b) => {
         if (env.recommendIndoor && a.setting !== b.setting) {
           return a.setting === "indoor" ? -1 : 1;
@@ -200,97 +388,86 @@ export function ExplorerLedger({
                 ค้นหา Pulse ลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
               </p>
             </div>
-
-            <div className="quick-vibe-bar">
-              <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--terracotta)" }}>
-                Quick-Vibe
-              </span>
-              <SearchIcon width={15} height={15} style={{ color: "var(--ink-3)" }} />
-              <input
-                type="search"
-                className="quick-vibe-input"
-                placeholder="พิมพ์ฟีลที่อยากไป เช่น กาแฟ, เซรามิก, ดนตรี..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label="ค้นหา Quick-Vibe"
-              />
-              <span className="pill pill-jade">
-                <ShieldCheckIcon width={12} height={12} />
-                <span>Zero-GPS</span>
-              </span>
-            </div>
           </div>
         </div>
 
         <InstantPassDesk pulses={pulses} />
       </section>
 
-      {/* Filter Bar: District + Quick-Vibe + Time Window + Trip Duration */}
-      <section className="sheet" style={{ padding: "1rem 1.15rem", display: "grid", gap: "0.75rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.65rem" }}>
-          <div className="chip-row" role="group" aria-label="กรองตามย่านเชียงใหม่">
-            {DISTRICTS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={`chip ${districtFilter === d ? "chip-active" : ""}`}
-                onClick={() => setDistrictFilter(d)}
-              >
-                {d}
-              </button>
-            ))}
+      <form className="quick-vibe-bar" onSubmit={handleSearchSubmit}>
+        <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--terracotta)" }}>
+          Quick-Vibe
+        </span>
+        <SearchIcon width={15} height={15} style={{ color: "var(--ink-3)" }} />
+        <input
+          type="search"
+          className="quick-vibe-input"
+          placeholder="พิมพ์ฟีลที่อยากไป เช่น อยากไปร้านกาแฟ, จัดทริป 4 ชม. แถวนิมมาน..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="ค้นหา Quick-Vibe"
+        />
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={resetFilters}
+          >
+            ล้างตัวกรอง
+          </button>
+        )}
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={searchingIntent}
+        >
+          {searchingIntent ? "กำลังค้น..." : "ค้นหา"}
+        </button>
+        <details className="quick-vibe-filter-dd">
+          <summary aria-label="เปิดเมนูตัวกรอง" title="เมนูตัวกรอง">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+          <div className="quick-vibe-filter-panel">
+            <div className="quick-vibe-filter-group">
+              <span className="quick-vibe-filter-label">ย่านเชียงใหม่</span>
+              <div className="chip-row">
+                {DISTRICTS.map((d) => (
+                  <button key={d} type="button" className={`chip ${districtFilter === d ? "chip-active" : ""}`} onClick={() => setDistrictFilter(d)}>{d}</button>
+                ))}
+              </div>
+            </div>
+            <div className="quick-vibe-filter-group">
+              <span className="quick-vibe-filter-label">ฟีลและพื้นที่</span>
+              <div className="chip-row">
+                {VIBE_CHIPS.map((v) => (
+                  <button key={v.key} type="button" className={`chip ${vibe === v.key ? "chip-ink-active" : ""}`} onClick={() => setVibe(v.key)}>{v.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="quick-vibe-filter-group">
+              <span className="quick-vibe-filter-label">ช่วงเวลา</span>
+              <div className="chip-row">
+                {TIME_SLOTS.map((t) => (
+                  <button key={t.key} type="button" className={`chip ${timeSlot === t.key ? "chip-ink-active" : ""}`} onClick={() => setTimeSlot(t.key)}>{t.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="quick-vibe-filter-group">
+              <span className="quick-vibe-filter-label">จัดทริปอัตโนมัติ</span>
+              <div className="chip-row">
+                {TRIP_DURATIONS.map((td) => (
+                  <button key={td.hours} type="button" className={`chip ${tripHours === td.hours ? "chip-active" : ""}`} onClick={() => setTripHours(td.hours)}>{td.label}</button>
+                ))}
+              </div>
+            </div>
           </div>
-
-          <div className="chip-row" role="group" aria-label="กรองตามฟีล">
-            {VIBE_CHIPS.map((v) => (
-              <button
-                key={v.key}
-                type="button"
-                className={`chip ${vibe === v.key ? "chip-ink-active" : ""}`}
-                onClick={() => setVibe(v.key)}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", paddingTop: "0.65rem", borderTop: "1px solid var(--rule)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.8rem", fontWeight: 700, color: "var(--ink-2)" }}>
-              <ClockIcon />
-              <span>ช่วงเวลา:</span>
-            </span>
-            {TIME_SLOTS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                className={`chip ${timeSlot === t.key ? "chip-ink-active" : ""}`}
-                onClick={() => setTimeSlot(t.key)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.8rem", fontWeight: 700, color: "var(--terracotta)" }}>
-              <RouteIcon />
-              <span>จัดทริปอัตโนมัติ:</span>
-            </span>
-            {TRIP_DURATIONS.map((td) => (
-              <button
-                key={td.hours}
-                type="button"
-                className={`chip ${tripHours === td.hours ? "chip-active" : ""}`}
-                onClick={() => setTripHours(td.hours)}
-              >
-                {td.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+        </details>
+      </form>
 
       {/* Recommended Trip Itinerary Panel */}
       {tripHours > 0 && plannedTrip.length > 0 && (
@@ -367,8 +544,11 @@ export function ExplorerLedger({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="sheet sheet-pad muted" style={{ textAlign: "center" }}>
-            ไม่พบ Pulse ที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน
+          <div className="sheet sheet-pad muted" style={{ textAlign: "center", display: "grid", gap: "0.75rem", justifyItems: "center" }}>
+            <span>ไม่พบ Pulse ที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters}>
+              ล้างตัวกรอง
+            </button>
           </div>
         ) : (
           <div className="pulse-grid">
