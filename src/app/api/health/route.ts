@@ -27,9 +27,10 @@ export async function GET() {
 
   try {
     const sb = createClient(url, key, { auth: { persistSession: false } });
-    const { count, error } = await sb
+    const { data, error } = await sb
       .from("passes")
-      .select("id", { count: "exact", head: true });
+      .select("id")
+      .limit(1);
 
     if (error) {
       return NextResponse.json({
@@ -63,7 +64,7 @@ export async function GET() {
       insertOk: !insertErr,
       insertError: insertErr ? `${insertErr.code}: ${insertErr.message}` : null,
       keyPrefix: key.slice(0, 14),
-      passesRowCount: count ?? 0,
+      sampleCount: data?.length ?? 0,
     });
   } catch (err) {
     return NextResponse.json({
