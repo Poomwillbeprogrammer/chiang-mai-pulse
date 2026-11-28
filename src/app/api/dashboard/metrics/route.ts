@@ -22,10 +22,13 @@ export async function GET() {
     passesClaimed > 0 ? Math.round((passesRedeemed / passesClaimed) * 1000) / 10 : 0;
 
   // Twist C Cost Model for 100 Explorers/month:
-  // LINE Reply API = 0 THB (free & unlimited), Vercel/Supabase Free Tier = 0 THB.
-  // Gemini 2.5 Flash-Lite: ~10 discovery sessions/Explorer/mo * ~350 tokens = 350k tokens -> ~14.5 THB/mo.
-  const baseMonthlyLlmThb = 14.5;
-  const extraTokenThb = Math.round((stats.totalLlmTokens / 1_000_000) * 15 * 100) / 100;
+  // LINE Reply API = 0 THB, Vercel/Supabase Free Tier = 0 THB, Open-Meteo + OSM = 0 THB.
+  // When GROQ_API_KEY is configured, Groq Free Tier makes LLM cost 0 THB/month!
+  const usingGroqFree = Boolean(process.env.GROQ_API_KEY?.trim());
+  const baseMonthlyLlmThb = usingGroqFree ? 0 : 14.5;
+  const extraTokenThb = usingGroqFree
+    ? 0
+    : Math.round((stats.totalLlmTokens / 1_000_000) * 15 * 100) / 100;
   const geminiFlashLiteThb = Math.round((baseMonthlyLlmThb + extraTokenThb) * 10) / 10;
   const explorerCount = 100;
 

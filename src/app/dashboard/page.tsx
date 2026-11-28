@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { RefreshIcon, ShieldCheckIcon } from "@/components/Icons";
+import type { OsmPlace } from "@/lib/osm-places";
 import { DashboardMetrics, Pulse } from "@/types/domain";
 
 const ChiangMaiPmMap = dynamic(() => import("@/components/ChiangMaiPmMap"), {
@@ -13,14 +14,16 @@ const ChiangMaiPmMap = dynamic(() => import("@/components/ChiangMaiPmMap"), {
 export default function DashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pulses, setPulses] = useState<Pulse[]>([]);
+  const [osmPlaces, setOsmPlaces] = useState<OsmPlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
 
   const fetchMetrics = useCallback(async () => {
     try {
-      const [mRes, pRes] = await Promise.all([
+      const [mRes, pRes, oRes] = await Promise.all([
         fetch("/api/dashboard/metrics", { cache: "no-store" }),
         fetch("/api/pulses", { cache: "no-store" }),
+        fetch("/api/places/chiangmai", { cache: "no-store" }),
       ]);
       if (mRes.ok) {
         const data = (await mRes.json()) as DashboardMetrics;
@@ -30,6 +33,10 @@ export default function DashboardPage() {
       if (pRes.ok) {
         const pData = await pRes.json();
         setPulses(pData.pulses ?? []);
+      }
+      if (oRes.ok) {
+        const oData = await oRes.json();
+        setOsmPlaces(oData.places ?? []);
       }
     } finally {
       setLoading(false);
@@ -104,7 +111,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Hero Map: Live Chiang Mai PM2.5 Map + Dust Particle Canvas */}
-      <ChiangMaiPmMap environment={metrics.environment} pulses={pulses} />
+      <ChiangMaiPmMap environment={metrics.environment} pulses={pulses} osmPlaces={osmPlaces} />
 
       {/* Bottom 2-Column Row: Cost Meter & PDPA Audit Log */}
       <div className="split-2">
@@ -140,7 +147,7 @@ export default function DashboardPage() {
                 <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.vercelAndSupabaseThb} THB</td>
               </tr>
               <tr>
-                <td style={{ paddingLeft: 0 }}>Gemini 2.5 Flash-Lite + Open-Meteo Cache</td>
+                <td style={{ paddingLeft: 0 }}>Groq / Gemini AI + Open-Meteo + OSM Map</td>
                 <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.geminiFlashLiteThb} THB</td>
               </tr>
             </tbody>

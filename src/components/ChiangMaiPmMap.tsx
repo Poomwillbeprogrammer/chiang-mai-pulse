@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { WindIcon } from "@/components/Icons";
+import type { OsmPlace } from "@/lib/osm-places";
 import { DistrictPm25, EnvironmentSnapshot, Pulse } from "@/types/domain";
 
 interface DustParticle {
@@ -33,9 +34,11 @@ function escapeHtml(text: string): string {
 export default function ChiangMaiPmMap({
   environment,
   pulses,
+  osmPlaces = [],
 }: {
   environment: EnvironmentSnapshot;
   pulses: Pulse[];
+  osmPlaces?: OsmPlace[];
 }) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -85,7 +88,7 @@ export default function ChiangMaiPmMap({
         .addTo(map);
     }
 
-    // Draw interactive Pulse pins
+    // Draw interactive Pulse pins (Verified Hosts with Passes)
     for (const p of pulses) {
       const pinColor = p.setting === "indoor" ? "#0d7a5f" : "#c84b31";
       const popupHtml = `
@@ -109,10 +112,30 @@ export default function ChiangMaiPmMap({
         .addTo(map);
     }
 
+    // Draw live OpenStreetMap Chiang Mai places (0 THB Overpass API)
+    for (const place of osmPlaces) {
+      const popupHtml = `
+        <div style="font-family:system-ui,sans-serif;min-width:170px;line-height:1.4">
+          <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase">OSM • ${escapeHtml(place.category)}</div>
+          <div style="font-weight:700;font-size:13px;margin:2px 0 6px">${escapeHtml(place.name)}</div>
+          <a href="${escapeHtml(place.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>
+        </div>
+      `;
+      L.circleMarker([place.lat, place.lng], {
+        radius: 4.5,
+        color: "#ffffff",
+        weight: 1.5,
+        fillColor: "#475569",
+        fillOpacity: 0.8,
+      })
+        .bindPopup(popupHtml)
+        .addTo(map);
+    }
+
     return () => {
       map.remove();
     };
-  }, [districts, pulses, simulateHaze]);
+  }, [districts, pulses, osmPlaces, simulateHaze]);
 
   // Animated PM2.5 Dust Particle Overlay Canvas
   useEffect(() => {
@@ -234,9 +257,10 @@ export default function ChiangMaiPmMap({
 
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.78rem" }} className="muted">
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <span>● เขียว = Pulse ในร่ม (Indoor)</span>
-          <span>● ส้มอิฐ = Pulse กลางแจ้ง (Outdoor)</span>
-          <span>◯ วงสี = ความเข้ม PM2.5 รายย่านจาก Open-Meteo</span>
+          <span>● เขียว = Verified Pulse ในร่ม</span>
+          <span>● ส้มอิฐ = Verified Pulse กลางแจ้ง</span>
+          <span>● เทา = ร้านค้าจริงจาก OpenStreetMap ({osmPlaces.length} จุด)</span>
+          <span>◯ วงสี = PM2.5 รายย่าน (Open-Meteo)</span>
         </div>
         <span>Source: {environment.source}</span>
       </div>
