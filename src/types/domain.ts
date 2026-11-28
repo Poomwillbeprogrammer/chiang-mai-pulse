@@ -6,6 +6,13 @@ export interface Host {
   contactLineId?: string;
 }
 
+export interface GoogleReview {
+  author: string;
+  rating: number;
+  text: string;
+  relativeTime: string;
+}
+
 export interface Pulse {
   id: string;
   hostId: string;
@@ -21,6 +28,11 @@ export interface Pulse {
   passPerk: string; // e.g., "ฟรีเครื่องดื่มสมุนไพร 1 แก้วเมื่อเช็กอิน"
   maxPasses: number;
   claimedPasses: number;
+  imageUrl?: string;
+  googleRating?: number;
+  googleReviewCount?: number;
+  googleReviews?: GoogleReview[];
+  googleMapsUrl?: string;
 }
 
 export interface Pass {
@@ -33,6 +45,15 @@ export interface Pass {
   redeemedAt?: string;
 }
 
+export interface DistrictPm25 {
+  district: string;
+  lat: number;
+  lng: number;
+  pm25: number;
+  aqiCategory: "good" | "moderate" | "unhealthy_sensitive" | "unhealthy";
+  recommendIndoor: boolean;
+}
+
 export interface EnvironmentSnapshot {
   city: "Chiang Mai";
   pm25: number;
@@ -40,6 +61,7 @@ export interface EnvironmentSnapshot {
   recommendIndoor: boolean;
   source: string;
   fetchedAt: string;
+  districts?: DistrictPm25[];
 }
 
 export type TelemetryEventType =

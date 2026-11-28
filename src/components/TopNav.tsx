@@ -20,7 +20,7 @@ export function TopNav() {
           <span className="brand-mark">
             <CompassIcon width={14} height={14} />
           </span>
-          <span>Chiang Mai Pulse</span>
+          <span>Painaidee_CNX</span>
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">

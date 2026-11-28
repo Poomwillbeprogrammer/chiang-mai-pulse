@@ -1,5 +1,5 @@
 ---
-name: Chiang Mai Pulse
+name: Painaidee_CNX
 description: Lanna Field Guide & Civic Ledger design system for hyper-local Smart City discovery, Pass verification, and PDPA telemetry.
 colors:
   terracotta-ink: "#c84b31"
@@ -81,13 +81,13 @@ components:
     padding: "22px 24px"
 ---
 
-# Design System: Chiang Mai Pulse
+# Design System: Painaidee_CNX
 
 ## Overview
 
 **Creative North Star: "Lanna Field Guide & Civic Ledger"**
 
-Chiang Mai Pulse is designed as a daylight civic instrument rather than a dark-mode software template. Built on warm stone-linen paper (`#f5f3ee`) and crisp white ruled sheets (`#ffffff`), it brings clarity to live Chiang Mai PM2.5 readings, district Pulse discovery, single-use Pass verification, and PDPA zero-GPS audit trails in any ambient lighting—from outdoor cafes to bright hackathon presentation rooms.
+Painaidee_CNX is designed as a daylight civic instrument rather than a dark-mode software template. Built on warm stone-linen paper (`#f5f3ee`) and crisp white ruled sheets (`#ffffff`), it brings clarity to live Chiang Mai PM2.5 readings, district Pulse discovery, single-use Pass verification, and PDPA zero-GPS audit trails in any ambient lighting—from outdoor cafes to bright hackathon presentation rooms.
 
 Every screen relies on structural 1px hairlines (`#d8d2c6`), tabular numerals, and semantic color reserved exclusively for operational state. Decorative gradients, glass blurs, neon glow shadows, and generic card grids are intentionally absent.
 
@@ -130,7 +130,7 @@ The palette is restrained and daylight-first, anchoring high-density Thai and nu
 **Character:** Anuphan keeps Thai script legible and compact across dense ledger rows and form labels without decorative quirks, while JetBrains Mono locks PM2.5 readings, Pass codes, coordinates, and timestamps into crisp tabular columns (`font-variant-numeric: tabular-nums`).
 
 ### Hierarchy
-- **Display** (`700`, `2.1rem` / `1.65rem` mobile, `1.15` line-height, `-0.03em`): Page titles (`Chiang Mai Pulse`, `Host Portal`, `Live Smart City Dashboard`).
+- **Display** (`700`, `2.1rem` / `1.65rem` mobile, `1.15` line-height, `-0.03em`): Page titles (`Painaidee_CNX`, `Host Portal`, `Live Smart City Dashboard`).
 - **Headline** (`700`, `1.15rem`, `1.3` line-height, `-0.015em`): Sheet and ledger section titles.
 - **Body** (`400`, `1rem` lead / `0.88rem`–`0.9rem` dense copy, `1.55` line-height, max `62ch` on prose): Explanations and Pulse descriptions.
 - **Label** (`600`, `0.75rem`–`0.82rem`): Table headers, field labels, and status pills.

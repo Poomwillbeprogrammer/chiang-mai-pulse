@@ -98,7 +98,7 @@ export async function rankPulses({
     }));
 
     const prompt = [
-      `You are Chiang Mai Pulse AI Matcher.`,
+      `You are Painaidee_CNX AI Matcher.`,
       `Current Chiang Mai PM2.5: ${env.pm25} µg/m³ (recommendIndoor=${env.recommendIndoor}).`,
       normalizedQuery ? `Explorer query/mood: "${query}".` : `Explorer shared live location.`,
       `Pick the best 3 Pulses from these candidates and write 1 short, friendly Thai sentence (<= 90 chars) explaining why each fits right now (mention distance or PM2.5/setting).`,

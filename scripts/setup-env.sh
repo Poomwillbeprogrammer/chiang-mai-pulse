@@ -187,7 +187,7 @@ finish() {
 ENV_FILE=".env.local"
 TOTAL_STAGES=5
 
-banner "Chiang Mai Pulse — Environment Setup"
+banner "Painaidee_CNX — Environment Setup"
 
 # ── Stage 1: LINE Official Account (Messaging API) ────────────────────────
 stage "LINE Developers: Messaging API credentials"

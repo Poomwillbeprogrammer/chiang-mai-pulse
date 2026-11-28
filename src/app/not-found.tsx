@@ -8,7 +8,7 @@ export default function NotFound() {
         ไม่พบหน้าที่ต้องการ
       </h1>
       <p className="lead" style={{ marginTop: "0.5rem" }}>
-        เส้นทางนี้อาจถูกย้ายหรือไม่มีอยู่ในระบบ Chiang Mai Pulse
+        เส้นทางนี้อาจถูกย้ายหรือไม่มีอยู่ในระบบ Painaidee_CNX
       </p>
       <div style={{ marginTop: "1.25rem", display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
         <Link href="/" className="btn btn-primary">

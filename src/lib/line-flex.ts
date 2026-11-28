@@ -153,7 +153,7 @@ export function buildPulseCarouselFlex(ranked: RankedPulse[], env: EnvironmentSn
 
   return {
     type: "flex",
-    altText: `Chiang Mai Pulse แนะนำ ${bubbles.length} กิจกรรมใกล้คุณ (PM2.5 ${env.pm25})`,
+    altText: `Painaidee_CNX แนะนำ ${bubbles.length} กิจกรรมใกล้คุณ (PM2.5 ${env.pm25})`,
     contents: {
       type: "carousel",
       contents: bubbles,

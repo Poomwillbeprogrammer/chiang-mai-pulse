@@ -1,4 +1,4 @@
-# Chiang Mai Pulse
+# Painaidee_CNX
 
 A local discovery and footfall platform for Chiang Mai that connects people nearby with under-discovered events and venues while verifying hosts and protecting user privacy.
 
@@ -23,3 +23,7 @@ _Avoid_: Coupon, voucher, ticket, code
 **Environment Snapshot**:
 Current real-world Chiang Mai conditions (such as PM2.5 air quality and weather) used to rank indoor versus outdoor Pulses.
 _Avoid_: Weather data, sensor feed
+
+**Trip**:
+A time-boxed sequence of nearby Pulses curated for an Explorer's available duration, time window, and current Environment Snapshot.
+_Avoid_: Tour package, booking itinerary

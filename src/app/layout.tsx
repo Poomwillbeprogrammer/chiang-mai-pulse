@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Chiang Mai Pulse — Smart City Discovery & Footfall",
+  title: "Painaidee_CNX — Smart City Discovery & Footfall",
   description:
     "Hyper-local Smart City discovery & footfall platform for Chiang Mai via LINE OA + Live PM2.5 + PDPA Zero-GPS",
 };

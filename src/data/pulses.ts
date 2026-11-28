@@ -1,6 +1,93 @@
-import { Pulse } from "@/types/domain";
+import { GoogleReview, Pulse } from "@/types/domain";
 
-export const SAMPLE_PULSES: Pulse[] = [
+const CATEGORY_REVIEWS: Record<Pulse["category"], GoogleReview[]> = {
+  workshop: [
+    {
+      author: "Ploypailin K.",
+      rating: 5,
+      text: "บรรยากาศสงบ ร่มรื่นมาก คนสอนใจเย็น มือใหม่ก็ปั้นแก้วสวยๆ กลับบ้านได้",
+      relativeTime: "2 สัปดาห์ก่อน",
+    },
+    {
+      author: "Daniel W.",
+      rating: 5,
+      text: "Hidden creative village away from crowded spots. Loved the herbal drink perk.",
+      relativeTime: "1 เดือนก่อน",
+    },
+  ],
+  art: [
+    {
+      author: "Nattapong T.",
+      rating: 5,
+      text: "นิทรรศการเล่าเรื่องเชียงใหม่ดีมาก ห้องแอร์เย็นสบาย ถ่ายรูปสวยทุกมุม",
+      relativeTime: "1 สัปดาห์ก่อน",
+    },
+    {
+      author: "Mina S.",
+      rating: 4,
+      text: "Curated local artists with great storytelling. Worth stopping by Chang Moi.",
+      relativeTime: "3 สัปดาห์ก่อน",
+    },
+  ],
+  music: [
+    {
+      author: "Kittisak P.",
+      rating: 5,
+      text: "เพลงเพราะมาก นั่งฟังชิลล์ๆ ช่วงเย็นบรรยากาศดีสุดๆ ในเชียงใหม่",
+      relativeTime: "5 วันที่แล้ว",
+    },
+    {
+      author: "Hannah L.",
+      rating: 5,
+      text: "Warm crowd and amazing indie musicians. Easily the best evening vibe.",
+      relativeTime: "2 สัปดาห์ก่อน",
+    },
+  ],
+  cafe: [
+    {
+      author: "Supanat R.",
+      rating: 5,
+      text: "กาแฟเมล็ดเหนือคั่วดีมาก บาริสตาแนะนำละเอียด ร้านเงียบเหมาะนั่งพักหลบฝุ่น",
+      relativeTime: "4 วันที่แล้ว",
+    },
+    {
+      author: "Kenji M.",
+      rating: 5,
+      text: "Clean indoor air and top-tier pour-over coffee from Chiang Rai beans.",
+      relativeTime: "2 สัปดาห์ก่อน",
+    },
+  ],
+  market: [
+    {
+      author: "Waranya C.",
+      rating: 5,
+      text: "ของกินพื้นเมืองและงานคราฟต์ทำมือราคาเป็นมิตร เดินเพลินมาก",
+      relativeTime: "1 สัปดาห์ก่อน",
+    },
+    {
+      author: "Lucas B.",
+      rating: 4,
+      text: "Authentic local artisans and fresh northern snacks without tourist traps.",
+      relativeTime: "1 เดือนก่อน",
+    },
+  ],
+  nature: [
+    {
+      author: "Chaiwat N.",
+      rating: 5,
+      text: "อากาศสดชื่น ต้นไม้เยอะ เดินง่ายไม่เหนื่อย เหมาะมาช่วงเช้ามาก",
+      relativeTime: "6 วันที่แล้ว",
+    },
+    {
+      author: "Emma R.",
+      rating: 5,
+      text: "Peaceful green escape minutes from the city. Highly recommended.",
+      relativeTime: "3 สัปดาห์ก่อน",
+    },
+  ],
+};
+
+const RAW_PULSES: Pulse[] = [
   {
     id: "pulse-baan-kang-wat",
     hostId: "host-bkw",
@@ -16,6 +103,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ส่วนลดเวิร์กชอป 50 บาท + น้ำสมุนไพรฟรี 1 แก้ว",
     maxPasses: 30,
     claimedPasses: 6,
+    googleRating: 4.9,
+    googleReviewCount: 312,
   },
   {
     id: "pulse-chang-moi-art",
@@ -32,6 +121,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "เข้าชมฟรี + โปสการ์ดลิมิเต็ด 1 ใบ",
     maxPasses: 50,
     claimedPasses: 12,
+    googleRating: 4.8,
+    googleReviewCount: 184,
   },
   {
     id: "pulse-ang-kaew-acoustic",
@@ -45,9 +136,11 @@ export const SAMPLE_PULSES: Pulse[] = [
     district: "สุเทพ",
     startsAt: "17:00",
     endsAt: "19:30",
-    passPerk: "ฟรีสติกเกอร์ Chiang Mai Pulse + สิทธิ์ที่นั่งโซนหน้า",
+    passPerk: "ฟรีสติกเกอร์ Painaidee_CNX + สิทธิ์ที่นั่งโซนหน้า",
     maxPasses: 40,
     claimedPasses: 9,
+    googleRating: 4.9,
+    googleReviewCount: 420,
   },
   {
     id: "pulse-nimman-slowbar",
@@ -64,6 +157,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "อัปเกรดเมล็ด Single Origin ฟรี 1 แก้ว",
     maxPasses: 35,
     claimedPasses: 8,
+    googleRating: 4.8,
+    googleReviewCount: 256,
   },
   {
     id: "pulse-thaphae-indie-books",
@@ -80,6 +175,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับที่คั่นหนังสือทำมือฟรี + ส่วนลดเครื่องดื่ม 20%",
     maxPasses: 25,
     claimedPasses: 5,
+    googleRating: 4.7,
+    googleReviewCount: 142,
   },
   {
     id: "pulse-santitham-vinyl",
@@ -96,6 +193,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ฟรีเครื่องดื่มโซดาผลไม้ท้องถิ่น 1 แก้ว",
     maxPasses: 24,
     claimedPasses: 7,
+    googleRating: 4.9,
+    googleReviewCount: 198,
   },
   {
     id: "pulse-watket-tea",
@@ -112,6 +211,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับชุดชงชาสมุนไพรกลับบ้าน 1 ซองฟรี",
     maxPasses: 20,
     claimedPasses: 4,
+    googleRating: 4.8,
+    googleReviewCount: 118,
   },
   {
     id: "pulse-kalm-weaving",
@@ -128,6 +229,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ส่วนลดค่าเข้าชม 30% + สมุดโน้ตลายผ้าทอ",
     maxPasses: 45,
     claimedPasses: 10,
+    googleRating: 4.9,
+    googleReviewCount: 365,
   },
   {
     id: "pulse-nimman-printmaking",
@@ -144,6 +247,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ฟรีถุงผ้าพิมพ์ลายที่ทำเอง 1 ใบ",
     maxPasses: 20,
     claimedPasses: 6,
+    googleRating: 4.7,
+    googleReviewCount: 94,
   },
   {
     id: "pulse-santitham-zines",
@@ -160,6 +265,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับเซตสติกเกอร์นักวาดเชียงใหม่ฟรี 3 ชิ้น",
     maxPasses: 40,
     claimedPasses: 11,
+    googleRating: 4.8,
+    googleReviewCount: 162,
   },
   {
     id: "pulse-jingjai-market",
@@ -176,6 +283,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "คูปองชิมน้ำอ้อยคั้นสดอินทรีย์ฟรี 1 แก้ว",
     maxPasses: 60,
     claimedPasses: 18,
+    googleRating: 4.8,
+    googleReviewCount: 540,
   },
   {
     id: "pulse-three-kings-sketch",
@@ -192,6 +301,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ยืมชุดสีน้ำพกพาฟรี + กระดาษวาดภาพ 2 แผ่น",
     maxPasses: 25,
     claimedPasses: 5,
+    googleRating: 4.7,
+    googleReviewCount: 89,
   },
   {
     id: "pulse-watket-riverwalk",
@@ -208,6 +319,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับแผนที่ลับวัดเกต + ขนมไทยโบราณ 1 กล่อง",
     maxPasses: 30,
     claimedPasses: 7,
+    googleRating: 4.6,
+    googleReviewCount: 134,
   },
   {
     id: "pulse-nimman-courtyard-jazz",
@@ -224,6 +337,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ส่วนลดเครื่องดื่มในงาน 40 บาท",
     maxPasses: 50,
     claimedPasses: 14,
+    googleRating: 4.7,
+    googleReviewCount: 280,
   },
   {
     id: "pulse-maerim-herb-garden",
@@ -240,6 +355,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "ฟรีสลัดผักสดจากแปลง 1 กล่อง",
     maxPasses: 30,
     claimedPasses: 4,
+    googleRating: 4.9,
+    googleReviewCount: 147,
   },
   {
     id: "pulse-suthep-nature-trail",
@@ -256,6 +373,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับแผนที่พันธุ์ไม้ดอยสุเทพ + น้ำแร่ธรรมชาติ 1 ขวด",
     maxPasses: 35,
     claimedPasses: 8,
+    googleRating: 4.9,
+    googleReviewCount: 615,
   },
   {
     id: "pulse-changmoi-craft-market",
@@ -272,6 +391,8 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "รับพวงกุญแจหวายสานมือฟรี 1 ชิ้น",
     maxPasses: 40,
     claimedPasses: 9,
+    googleRating: 4.7,
+    googleReviewCount: 210,
   },
   {
     id: "pulse-santitham-night-cafe",
@@ -288,5 +409,14 @@ export const SAMPLE_PULSES: Pulse[] = [
     passPerk: "แถมขนมไดฟูกุ 1 ชิ้นเมื่อสั่งมัทฉะ",
     maxPasses: 30,
     claimedPasses: 6,
+    googleRating: 4.8,
+    googleReviewCount: 175,
   },
 ];
+
+export const SAMPLE_PULSES: Pulse[] = RAW_PULSES.map((pulse) => ({
+  ...pulse,
+  imageUrl: `/images/cat-${pulse.category}.jpg`,
+  googleReviews: CATEGORY_REVIEWS[pulse.category],
+  googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${pulse.lat},${pulse.lng}`,
+}));

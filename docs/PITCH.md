@@ -1,4 +1,4 @@
-# Chiang Mai Pulse — Pitch Deck, Unit Economics & 3-Minute Demo Runbook
+# Painaidee_CNX — Pitch Deck, Unit Economics & 3-Minute Demo Runbook
 
 > **Domain Language**: ใช้คำว่า **Explorer**, **Host**, **Pulse**, **Pass**, และ **Environment Snapshot** ให้ตรงกันทั้งบนสไลด์และระหว่างเดโม
 

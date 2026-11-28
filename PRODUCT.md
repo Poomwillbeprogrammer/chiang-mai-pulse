@@ -14,11 +14,11 @@ web
 
 ## Product Purpose
 
-Chiang Mai Pulse is a hyper-local Smart City discovery and measurable footfall platform that connects Explorers nearby with under-discovered Chiang Mai events and venues in real time while verifying Hosts, protecting Explorer location privacy (PDPA), and keeping total operating cost at or below 100 THB/month per 100 Explorers.
+Painaidee_CNX is a hyper-local Smart City discovery and measurable footfall platform that connects Explorers nearby with under-discovered Chiang Mai events and venues in real time while verifying Hosts, protecting Explorer location privacy (PDPA), and keeping total operating cost at or below 100 THB/month per 100 Explorers.
 
 ## Positioning
 
-Unlike generic map or review apps that require downloads, track user GPS history, or leave venues without measurable ROI, Chiang Mai Pulse runs zero-install via LINE OA Reply API, processes Explorer GPS strictly in RAM (never stored), adapts recommendations live to real Chiang Mai PM2.5 (`Environment Snapshot`) using Gemini Flash-Lite, and proves real footfall via HMAC-SHA256 single-use Passes.
+Unlike generic map or review apps that require downloads, track user GPS history, or leave venues without measurable ROI, Painaidee_CNX runs zero-install via LINE OA Reply API, processes Explorer GPS strictly in RAM (never stored), adapts recommendations live to real Chiang Mai PM2.5 (`Environment Snapshot`) using Gemini Flash-Lite, and proves real footfall via HMAC-SHA256 single-use Passes.
 
 ## Operating Context
 
@@ -37,13 +37,13 @@ Unlike generic map or review apps that require downloads, track user GPS history
 
 ## Brand Commitments
 
-- **Name**: Chiang Mai Pulse
+- **Name**: Painaidee_CNX
 - **Language**: Thai-first product copy with concise English technical/domain labels where clear (`PM2.5`, `PDPA`, `HMAC-SHA256`, `Explorer`, `Host`, `Pulse`, `Pass`).
 
 ## Evidence on Hand
 
 - Live Open-Meteo Chiang Mai PM2.5 feed (`/api/environment`).
-- 12 seeded Chiang Mai Hosts (11 verified + 1 `host-unverified-demo` for live security demo) and 18 balanced indoor/outdoor Chiang Mai Pulses (`src/data/hosts.ts`, `src/data/pulses.ts`).
+- 12 seeded Chiang Mai Hosts (11 verified + 1 `host-unverified-demo` for live security demo) and 18 balanced indoor/outdoor Painaidee_CNXs (`src/data/hosts.ts`, `src/data/pulses.ts`).
 - Live telemetry & Cost Meter metrics endpoint (`/api/dashboard/metrics`) showing `gpsRowsStored: 0` and itemized cost breakdown (`≤ 100 THB/mo` for 100 Explorers).
 
 ## Product Principles

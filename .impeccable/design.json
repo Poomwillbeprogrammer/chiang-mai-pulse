@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-11-28T04:56:00.000Z",
-  "title": "Design System: Chiang Mai Pulse",
+  "title": "Design System: Painaidee_CNX",
   "extensions": {
     "colorMeta": {
       "terracotta-ink": {
@@ -75,13 +75,13 @@
       "kind": "card",
       "refersTo": "sheet-container",
       "description": "Flat 1px hairline sheet container.",
-      "html": "<section class=\"ds-sheet\">Chiang Mai Pulse Ledger</section>",
+      "html": "<section class=\"ds-sheet\">Painaidee_CNX Ledger</section>",
       "css": ".ds-sheet { background: #ffffff; border: 1px solid #d8d2c6; border-radius: 8px; padding: 22px 24px; color: #14181f; }"
     }
   ],
   "narrative": {
     "northStar": "Lanna Field Guide & Civic Ledger",
-    "overview": "Chiang Mai Pulse is designed as a daylight civic instrument rather than a dark-mode software template. Built on warm stone-linen paper (#f5f3ee) and crisp white ruled sheets (#ffffff), it brings clarity to live Chiang Mai PM2.5 readings, district Pulse discovery, single-use Pass verification, and PDPA zero-GPS audit trails in any ambient lighting.",
+    "overview": "Painaidee_CNX is designed as a daylight civic instrument rather than a dark-mode software template. Built on warm stone-linen paper (#f5f3ee) and crisp white ruled sheets (#ffffff), it brings clarity to live Chiang Mai PM2.5 readings, district Pulse discovery, single-use Pass verification, and PDPA zero-GPS audit trails in any ambient lighting.",
     "keyCharacteristics": [
       "Daylight stone-paper ground with flat, high-contrast hairline boundaries.",
       "Strict tabular monospace alignment for HMAC Pass codes, PM2.5 measurements, and audit logs.",

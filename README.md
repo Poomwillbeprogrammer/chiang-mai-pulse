@@ -1,4 +1,4 @@
-# Chiang Mai Pulse
+# Painaidee_CNX
 
 Smart City Hackathon project for Chiang Mai: connecting **Explorers** on LINE OA with under-discovered local **Pulses** from verified **Hosts**, using real Chiang Mai air-quality data while keeping operating costs **≤ 100 THB/month for 100 Explorers**.
 

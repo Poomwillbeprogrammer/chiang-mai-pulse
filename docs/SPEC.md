@@ -1,4 +1,4 @@
-# Chiang Mai Pulse — Technical Specification (`SPEC.md`)
+# Painaidee_CNX — Technical Specification (`SPEC.md`)
 
 > **Domain Language** (from `CONTEXT.md`): Always use **Explorer**, **Host**, **Pulse**, **Pass**, and **Environment Snapshot** across code, APIs, DB tables, and UI.
 
@@ -12,7 +12,7 @@
 | **Judge 2: Tech Business / Investor** | **B2B2C Footfall Model**: Free for Explorers; Hosts pay for verified promotion & measurable footfall (Pass redemptions). Unit cost **≤ 1 THB/Explorer/month**. |
 | **Judge 3: AI Tech Business** | **Context-Aware AI Matcher**: Combines live Explorer proximity (RAM), mood/text intent, and real Chiang Mai PM2.5 (`Environment Snapshot`) via **Gemini Flash-Lite** to rank indoor/outdoor Pulses and generate 1-line Thai explanations. |
 | **Judge 4: Normal People** | **Zero-Friction LINE OA**: No app download. Share location in LINE → receive curated Flex Message carousel + claim instant Pass in < 30 seconds. |
-| **Twist A (Real Chiang Mai Data)** | Live Open-Meteo Air Quality API (`pm2_5` at 18.7883°N, 98.9853°E) + 15–30 real Chiang Mai Pulses across Nimman, Old City, Santitham, Wat Ket, Chang Moi, Mae Rim. |
+| **Twist A (Real Chiang Mai Data)** | Live Open-Meteo Air Quality API (`pm2_5` at 18.7883°N, 98.9853°E) + 15–30 real Painaidee_CNXs across Nimman, Old City, Santitham, Wat Ket, Chang Moi, Mae Rim. |
 | **Twist B (No New App)** | Primary Explorer UX is **LINE Official Account** (Reply API + Flex Messages + Rich Menu). |
 | **Twist C (≤ 100 THB/mo for 100 Explorers)** | LINE Reply API (0 THB) + Vercel Free Tier (0 THB) + Supabase Free Tier (0 THB) + Gemini Flash-Lite with 15-min env cache & deterministic pre-filter (~0–30 THB/mo). |
 
@@ -33,7 +33,7 @@ src/
 │   └── line-flex.ts                 # [Team A] LINE Flex Message builders (Carousel + Pass card)
 ├── data/
 │   ├── hosts.ts                     # [Team A] Seed verified Chiang Mai Hosts
-│   └── pulses.ts                    # [Team A] 15-30 real Chiang Mai Pulses (indoor/outdoor)
+│   └── pulses.ts                    # [Team A] 15-30 real Painaidee_CNXs (indoor/outdoor)
 └── app/
     ├── page.tsx                     # [Team B] Landing / Quick links to LINE OA, /host, /dashboard
     ├── host/page.tsx                # [Team B] Host Portal (Publish Pulse + Verify/Redeem Pass)
@@ -227,7 +227,7 @@ create table if not exists telemetry_events (
 - **Fallback**: If `GEMINI_API_KEY` is missing, times out (> 3.5s), or errors, return the Top 3 from the deterministic pre-filter with template Thai reasons. **The bot must never fail.**
 
 ### 5.3 Chiang Mai Dataset (`src/data/pulses.ts` + `src/data/hosts.ts`)
-- At least **15–20 realistic Chiang Mai Pulses** (balanced ~50% `indoor`, ~50% `outdoor`) across districts: **Nimman**, **Old City (คูเมือง)**, **Santitham**, **Chang Moi**, **Wat Ket**, **Mae Rim / Suthep**.
+- At least **15–20 realistic Painaidee_CNXs** (balanced ~50% `indoor`, ~50% `outdoor`) across districts: **Nimman**, **Old City (คูเมือง)**, **Santitham**, **Chang Moi**, **Wat Ket**, **Mae Rim / Suthep**.
 - Every Pulse links to a verified `Host` in `src/data/hosts.ts` and has a compelling `passPerk`.
 
 ---
