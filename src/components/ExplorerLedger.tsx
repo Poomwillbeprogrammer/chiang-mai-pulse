@@ -490,7 +490,7 @@ export function ExplorerLedger({
   }
 
   return (
-    <div style={{ display: "grid", gap: "1.4rem" }}>
+    <div className="page-stack">
       {/* Hero Split: Paid Host Spotlight Carousel (or Doi Suthep Fallback) + Instant Pass Desk */}
       <section className="split-hero">
         {currentSpotlight ? (

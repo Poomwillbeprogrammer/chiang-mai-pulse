@@ -72,9 +72,19 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
   }
 
   return (
-    <aside className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.85rem" }}>
-      <div style={{ display: "grid", gap: "0.65rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+    <aside
+      className="sheet sheet-pad"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        gap: "0.85rem",
+        minWidth: 0,
+        maxWidth: "100%",
+      }}
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.65rem", minWidth: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title" style={{ fontSize: "1.25rem" }}>
             สุ่มที่เที่ยว &amp; รับ Pass ด่วน
           </h2>
@@ -84,7 +94,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
           </button>
         </div>
 
-        <div>
+        <div style={{ minWidth: 0 }}>
           <label className="field-label" htmlFor="instant-pulse-select">
             เลือกพื้นที่ / พิกัดลับที่ต้องการ
           </label>

@@ -27,6 +27,8 @@
 
 html {
   accent-color: var(--terracotta);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -36,6 +38,7 @@ body {
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   line-height: 1.55;
   overflow-x: clip;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -69,6 +72,7 @@ a {
   position: sticky;
   top: 0;
   z-index: 1100;
+  width: 100%;
   background: var(--surface);
   border-bottom: 1px solid var(--rule);
   padding-top: env(safe-area-inset-top);
@@ -142,9 +146,26 @@ a {
 
 /* Layout Container */
 .container {
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 1.5rem max(1.25rem, env(safe-area-inset-right)) max(4rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+}
+
+.page-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.4rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.split-hero > *,
+.split-desk > *,
+.split-2 > *,
+.explorer-toolbar > *,
+.pulse-grid > * {
+  min-width: 0;
 }
 
 /* Editorial & Sheet Primitives */
@@ -182,6 +203,9 @@ a {
 .hero-banner {
   position: relative;
   z-index: 20;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 12px;
   border: 1px solid #9f351e;
   background-color: var(--terracotta);
@@ -412,6 +436,7 @@ a {
 .quick-vibe-filter-dd {
   position: relative;
   display: inline-flex;
+  margin-left: auto;
 }
 
 .quick-vibe-filter-dd > summary {
@@ -467,11 +492,13 @@ a {
 /* Explorer Visible Toolbar */
 .explorer-toolbar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 0.75rem 0.9rem;
+  min-width: 0;
 }
 
 .explorer-toolbar-row {
@@ -480,6 +507,7 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.55rem 0.9rem;
+  min-width: 0;
 }
 
 .explorer-toolbar-group {
@@ -487,6 +515,8 @@ a {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .explorer-toolbar-label {
@@ -878,6 +908,8 @@ a {
 .select,
 .textarea {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.56rem 0.75rem;
   border-radius: 6px;
   border: 1px solid var(--rule-strong);
@@ -886,6 +918,10 @@ a {
   font-family: inherit;
   font-size: 0.9rem;
   transition: border-color 150ms ease;
+}
+
+.select {
+  text-overflow: ellipsis;
 }
 
 .input:hover,
@@ -1033,7 +1069,7 @@ a {
   .split-hero,
   .split-desk,
   .split-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .kpi-strip {
@@ -1101,12 +1137,12 @@ a {
   }
 
   .pulse-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
   }
 
   .kpi-strip-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .kpi-strip-3 .kpi-cell {
@@ -1158,8 +1194,8 @@ a {
   }
 
   .quick-vibe-input {
-    flex: 1 1 calc(100% - 110px);
-    min-width: 170px;
+    flex: 1 1 100%;
+    min-width: 0;
   }
 
   .quick-vibe-filter-panel {
@@ -1211,7 +1247,7 @@ a {
 /* Narrow Phones (<= 480px) */
 @media (max-width: 480px) {
   .kpi-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .kpi-cell {
