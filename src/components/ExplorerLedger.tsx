@@ -457,7 +457,7 @@ export function ExplorerLedger({
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: "0.92rem", color: "rgba(255,255,255,0.92)", maxWidth: "46ch" }}>
-                ค้นหา Pulse ลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
+                ค้นหาพิกัดลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
               </p>
             </div>
           </div>
@@ -684,7 +684,7 @@ export function ExplorerLedger({
 
         {filtered.length === 0 ? (
           <div className="sheet sheet-pad muted" style={{ textAlign: "center", display: "grid", gap: "0.75rem", justifyItems: "center" }}>
-            <span>ไม่พบ Pulse ที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน</span>
+            <span>ไม่พบพิกัดลับที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน</span>
             <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters}>
               ล้างตัวกรอง
             </button>

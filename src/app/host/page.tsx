@@ -29,7 +29,7 @@ const TIER_CARDS: {
     priceThb: 0,
     maxActivePulses: 1,
     maxPassesPerPulse: 20,
-    bullets: ["สูงสุด 1 Active Pulse", "ไม่เกิน 20 Pass / Pulse", "HMAC Check-in ฟรี"],
+    bullets: ["สูงสุด 1 พิกัดลับ", "ไม่เกิน 20 Pass / พิกัดลับ", "HMAC Check-in ฟรี"],
   },
   {
     id: "pro",
@@ -37,7 +37,7 @@ const TIER_CARDS: {
     priceThb: 299,
     maxActivePulses: 5,
     maxPassesPerPulse: 100,
-    bullets: ["สูงสุด 5 Active Pulses", "สูงสุด 100 Pass / Pulse", "เหมาะกับคาเฟ่และแกลเลอรี"],
+    bullets: ["สูงสุด 5 พิกัดลับ", "สูงสุด 100 Pass / พิกัดลับ", "เหมาะกับคาเฟ่และแกลเลอรี"],
   },
   {
     id: "city_partner",
@@ -45,7 +45,7 @@ const TIER_CARDS: {
     priceThb: 990,
     maxActivePulses: null,
     maxPassesPerPulse: 500,
-    bullets: ["ไม่จำกัดจำนวน Pulses", "สูงสุด 500 Pass / Pulse", "เหมาะกับเทศกาลและชุมชน"],
+    bullets: ["ไม่จำกัดจำนวนพิกัดลับ", "สูงสุด 500 Pass / พิกัดลับ", "เหมาะกับเทศกาลและชุมชน"],
   },
 ];
 
@@ -245,7 +245,7 @@ function HostPortalContent() {
       if (!res.ok) {
         setPublishResult({
           ok: false,
-          message: data.error ?? "สร้าง Pulse ไม่สำเร็จ",
+          message: data.error ?? "สร้างพิกัดลับไม่สำเร็จ",
           isQuotaExceeded: res.status === 402,
         });
       } else {
@@ -287,9 +287,9 @@ function HostPortalContent() {
     <div style={{ display: "grid", gap: "1.5rem" }}>
       <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem", borderBottom: "1px solid var(--rule)", paddingBottom: "1rem" }}>
         <div>
-          <h1 className="page-title">Host Portal</h1>
+          <h1 className="page-title">พอร์ทัลร้านค้า</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
-            เช็กอิน Pass หน้างานเพื่อวัด Footfall จริง และเผยแพร่ Pulse ภายใต้ Verified Host + Subscription Quota + Anti-Scam Gate
+            เช็กอิน Pass หน้างานเพื่อวัด Footfall จริง และเผยแพร่พิกัดลับภายใต้ Verified Host + Subscription Quota + Anti-Scam Gate
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -318,8 +318,8 @@ function HostPortalContent() {
               </div>
               <div style={{ fontSize: "0.86rem", color: "var(--ink-2)" }}>
                 {activeHost.verificationRequested
-                  ? "ส่งคำขอรับรองแล้ว — รอ Admin กดอนุมัติในหน้า Live Dashboard"
-                  : "ส่งคำขอรับรองเพื่อให้ Chiang Mai City Admin ตรวจสอบและเปิดสิทธิ์เผยแพร่ Pulse"}
+                  ? "ส่งคำขอรับรองแล้ว — รอ Admin กดอนุมัติในหน้าแดชบอร์ดเรียลไทม์"
+                  : "ส่งคำขอรับรองเพื่อให้ Chiang Mai City Admin ตรวจสอบและเปิดสิทธิ์เผยแพร่พิกัดลับ"}
               </div>
             </div>
 
@@ -357,11 +357,11 @@ function HostPortalContent() {
               <span className="mono" style={{ color: "var(--ink)", fontWeight: 700 }}>
                 {activeHostPulseCount} / {currentTier.maxActivePulses ?? "∞"}
               </span>{" "}
-              Active Pulses · โควตาสูงสุด{" "}
+              พิกัดลับที่เปิดอยู่ · โควตาสูงสุด{" "}
               <span className="mono" style={{ color: "var(--ink)", fontWeight: 700 }}>
                 {currentTier.maxPassesPerPulse}
               </span>{" "}
-              Passes/Pulse
+              Pass / พิกัดลับ
             </div>
           </div>
 
@@ -487,7 +487,7 @@ function HostPortalContent() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
               <StoreIcon />
-              <span>สร้าง Pulse ใหม่ (Verified + Quota Gate)</span>
+              <span>สร้างพิกัดลับใหม่ (Verified + Quota Gate)</span>
             </h2>
             <button type="button" className="btn btn-outline btn-sm" onClick={fillScamDemo}>
               เติมข้อความทดสอบ Anti-Scam
@@ -531,7 +531,7 @@ function HostPortalContent() {
             </div>
 
             <div>
-              <label className="field-label" htmlFor="pulse-title">ชื่อกิจกรรม / Pulse</label>
+              <label className="field-label" htmlFor="pulse-title">ชื่อกิจกรรม / พิกัดลับ</label>
               <input
                 id="pulse-title"
                 className="input"
@@ -665,7 +665,7 @@ function HostPortalContent() {
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={publishLoading}>
-              {publishLoading ? "กำลังตรวจสอบความปลอดภัย..." : "เผยแพร่ Pulse"}
+              {publishLoading ? "กำลังตรวจสอบความปลอดภัย..." : "เผยแพร่พิกัดลับ"}
             </button>
           </form>
 
@@ -701,7 +701,7 @@ function HostPortalContent() {
 
       <section className="ledger">
         <div style={{ padding: "0.85rem 1rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h3 className="section-title">Pulses ในระบบล่าสุด ({pulses.length})</h3>
+          <h3 className="section-title">พิกัดลับในระบบล่าสุด ({pulses.length})</h3>
           <span className="muted" style={{ fontSize: "0.8rem" }}>อัปเดตทันทีหลังเผยแพร่</span>
         </div>
         <div style={{ overflowX: "auto" }}>
@@ -709,7 +709,7 @@ function HostPortalContent() {
             <thead>
               <tr>
                 <th>ย่าน</th>
-                <th>ชื่อ Pulse</th>
+                <th>ชื่อพิกัดลับ</th>
                 <th>เวลา</th>
                 <th>พื้นที่</th>
                 <th>สิทธิ์ Pass</th>
@@ -745,7 +745,7 @@ function HostPortalContent() {
 
 export default function HostPortalPage() {
   return (
-    <Suspense fallback={<div className="sheet sheet-pad">กำลังโหลด Host Portal...</div>}>
+    <Suspense fallback={<div className="sheet sheet-pad">กำลังโหลดพอร์ทัลร้านค้า...</div>}>
       <HostPortalContent />
     </Suspense>
   );

@@ -393,7 +393,7 @@ export default function ChiangMaiPmMap({
           </h2>
           <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.84rem" }}>
             {mapMode === "pm25"
-              ? `แผนที่ Open-Meteo PM2.5 รายย่านจริง + เอฟเฟกต์อนุภาคฝุ่นตามค่าความเข้มข้น และพิกัด Pulse ทั้ง ${pulses.length} จุด`
+              ? `แผนที่ Open-Meteo PM2.5 รายย่านจริง + เอฟเฟกต์อนุภาคฝุ่นตามค่าความเข้มข้น และพิกัดลับทั้ง ${pulses.length} จุด`
               : `ความหนาแน่นจราจรและคาดการณ์ความแออัดรายย่าน (Hybrid Traffic + Peak-Hour + Pass) ครอบคลุม ${trafficDistricts.length} ย่านในเชียงใหม่`}
           </p>
         </div>
@@ -471,8 +471,8 @@ export default function ChiangMaiPmMap({
 
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.78rem" }} className="muted">
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <span>● เขียว = Verified Pulse ในร่ม</span>
-          <span>● ส้มอิฐ = Verified Pulse กลางแจ้ง</span>
+          <span>● เขียว = พิกัดลับในร่ม (Verified)</span>
+          <span>● ส้มอิฐ = พิกัดลับกลางแจ้ง (Verified)</span>
           <span>● เทา = ร้านค้าจริงจาก OpenStreetMap ({osmPlaces.length} จุด)</span>
           {mapMode === "pm25" ? (
             <span>◯ วงสี = PM2.5 รายย่าน (Open-Meteo)</span>

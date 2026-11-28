@@ -67,7 +67,7 @@ export function TopNav() {
             aria-current={pathname === "/" ? "page" : undefined}
           >
             <CompassIcon width={15} height={15} />
-            <span>Explorer Pulses</span>
+            <span>สำรวจพิกัดลับ</span>
           </Link>
 
           <Link
@@ -76,7 +76,7 @@ export function TopNav() {
             aria-current={pathname === "/dashboard" ? "page" : undefined}
           >
             <ActivityIcon width={15} height={15} />
-            <span>Live Dashboard</span>
+            <span>แดชบอร์ดเรียลไทม์</span>
           </Link>
 
           {user ? (
@@ -87,7 +87,7 @@ export function TopNav() {
                 aria-current={pathname === "/host" ? "page" : undefined}
               >
                 <StoreIcon width={15} height={15} />
-                <span>Host Portal</span>
+                <span>พอร์ทัลร้านค้า</span>
               </Link>
 
               <span

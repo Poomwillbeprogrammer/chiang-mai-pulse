@@ -105,7 +105,7 @@ export default function DashboardPage() {
   }
 
   if (loading && !metrics) {
-    return <div className="sheet sheet-pad">กำลังโหลด Painaidee_CNX Live Dashboard...</div>;
+    return <div className="sheet sheet-pad">กำลังโหลด Painaidee_CNX แดชบอร์ดเรียลไทม์...</div>;
   }
 
   if (!metrics) {
@@ -135,7 +135,7 @@ export default function DashboardPage() {
     <div style={{ display: "grid", gap: "1.35rem" }}>
       <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem", borderBottom: "1px solid var(--rule)", paddingBottom: "1rem" }}>
         <div>
-          <h1 className="page-title">Painaidee_CNX Live Dashboard</h1>
+          <h1 className="page-title">Painaidee_CNX แดชบอร์ดเรียลไทม์</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
             แผนที่ PM2.5 เชียงใหม่แบบเรียลไทม์, ยอด Footfall จริง, ต้นทุน ≤ 100 THB/เดือน และระบบกำกับดูแล PDPA (รีเฟรชทุก 5 วินาที)
           </p>
@@ -154,7 +154,7 @@ export default function DashboardPage() {
       {/* 4-Cell Ruled KPI Strip */}
       <section className="kpi-strip" aria-label="Key Performance Indicators">
         <div className="kpi-cell">
-          <div className="kpi-label">Active Pulses</div>
+          <div className="kpi-label">พิกัดลับที่เปิดรับอยู่</div>
           <div className="kpi-value num">{metrics.kpis.activePulses}</div>
           <div className="kpi-sub">Verified Hosts: {metrics.kpis.verifiedHosts}</div>
         </div>

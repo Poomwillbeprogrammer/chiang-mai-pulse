@@ -80,13 +80,13 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
           </h2>
           <button type="button" className="btn btn-outline btn-sm" onClick={shufflePulse}>
             <ShuffleIcon />
-            <span>สุ่ม Pulse</span>
+            <span>สุ่มพิกัดลับ</span>
           </button>
         </div>
 
         <div>
           <label className="field-label" htmlFor="instant-pulse-select">
-            เลือกพื้นที่ / Pulse ที่ต้องการ
+            เลือกพื้นที่ / พิกัดลับที่ต้องการ
           </label>
           <select
             id="instant-pulse-select"
@@ -139,7 +139,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
             <div style={{ fontSize: "0.8rem", color: "var(--ink-2)" }}>{issued.pulseTitle}</div>
             <div style={{ marginTop: "0.5rem" }}>
               <Link href={`/host?code=${issued.signature}`} className="btn btn-jade btn-sm">
-                <span>นำไปเช็กอินที่ Host Portal</span>
+                <span>นำไปเช็กอินที่พอร์ทัลร้านค้า</span>
                 <ArrowRightIcon />
               </Link>
             </div>

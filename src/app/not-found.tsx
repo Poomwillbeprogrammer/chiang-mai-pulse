@@ -13,10 +13,10 @@ export default function NotFound() {
       <div style={{ marginTop: "1.25rem", display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
         <Link href="/" className="btn btn-primary">
           <CompassIcon />
-          <span>กลับหน้า Explorer Pulses</span>
+          <span>กลับหน้าสำรวจพิกัดลับ</span>
         </Link>
         <Link href="/host" className="btn btn-outline">
-          <span>เปิด Host Portal</span>
+          <span>เปิดพอร์ทัลร้านค้า</span>
         </Link>
       </div>
     </section>

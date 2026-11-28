@@ -22,7 +22,7 @@ const QUICK_FILL_ACCOUNTS: QuickFillOption[] = [
     pillClass: "pill-terracotta",
     username: "admin",
     password: "admin2026",
-    description: "ดู PDPA Audit Log, อนุมัติ Verified Host และสร้าง Pulse แทนทุก Host",
+    description: "ดู PDPA Audit Log, อนุมัติ Verified Host และสร้างพิกัดลับแทนทุก Host",
   },
   {
     label: "Nimman Soi 9 Slow Bar",
