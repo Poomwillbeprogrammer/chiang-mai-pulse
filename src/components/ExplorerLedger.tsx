@@ -15,7 +15,7 @@ import {
   WindIcon,
 } from "@/components/Icons";
 import { InstantPassDesk } from "@/components/InstantPassDesk";
-import { EnvironmentSnapshot, Pulse } from "@/types/domain";
+import { CrowdLevel, EnvironmentSnapshot, Pulse, TrafficSnapshot } from "@/types/domain";
 
 const DISTRICTS = ["ทุกย่าน", "นิมมาน", "คูเมือง", "ช้างม่อย", "สุเทพ", "แม่ริม", "สันติธรรม", "วัดเกต"];
 
@@ -190,16 +190,46 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
 }
 
+const CROWD_META: Record<CrowdLevel, { label: string; pillClass: string }> = {
+  low: { label: "โล่ง", pillClass: "pill pill-jade" },
+  moderate: { label: "คึกคัก", pillClass: "pill pill-amber" },
+  high: { label: "หนาแน่น", pillClass: "pill pill-terracotta" },
+};
+
+function getDistrictSpeedKmh(from: Pulse, to: Pulse, traffic?: TrafficSnapshot): number {
+  if (!traffic?.districts?.length) return 25;
+  const fromSpeed = traffic.districts.find((d) => d.district === from.district)?.currentSpeed;
+  const toSpeed = traffic.districts.find((d) => d.district === to.district)?.currentSpeed;
+  const speeds = [fromSpeed, toSpeed].filter(
+    (s): s is number => typeof s === "number" && Number.isFinite(s) && s > 0
+  );
+  if (speeds.length === 0) return 25;
+  return speeds.reduce((sum, s) => sum + s, 0) / speeds.length;
+}
+
+function estimateTripLegMinutes(
+  from: Pulse,
+  to: Pulse,
+  distanceKm: number,
+  traffic?: TrafficSnapshot
+): number {
+  const speed = getDistrictSpeedKmh(from, to, traffic);
+  return Math.max(3, Math.round(((distanceKm * 1.35) / speed) * 60));
+}
+
 export function ExplorerLedger({
   pulses,
   env,
+  traffic,
 }: {
   pulses: Pulse[];
   env: EnvironmentSnapshot;
+  traffic?: TrafficSnapshot;
 }) {
   const [vibe, setVibe] = useState<(typeof VIBE_CHIPS)[number]["key"]>("all");
   const [districtFilter, setDistrictFilter] = useState("ทุกย่าน");
   const [timeSlot, setTimeSlot] = useState<(typeof TIME_SLOTS)[number]["key"]>("all");
+  const [onlyLowCrowd, setOnlyLowCrowd] = useState(false);
   const [tripHours, setTripHours] = useState<number>(0);
   const [search, setSearch] = useState("");
   const [searchingIntent, setSearchingIntent] = useState(false);
@@ -214,6 +244,7 @@ export function ExplorerLedger({
     vibe !== "all" ||
     districtFilter !== "ทุกย่าน" ||
     timeSlot !== "all" ||
+    onlyLowCrowd ||
     tripHours !== 0;
 
   function resetFilters() {
@@ -221,6 +252,7 @@ export function ExplorerLedger({
     setVibe("all");
     setDistrictFilter("ทุกย่าน");
     setTimeSlot("all");
+    setOnlyLowCrowd(false);
     setTripHours(0);
   }
 
@@ -298,6 +330,13 @@ export function ExplorerLedger({
         const pEnd = toMinutes(p.endsAt);
         return pStart < slotObj.endMin && pEnd > slotObj.startMin;
       })
+      .filter((p) => {
+        if (!onlyLowCrowd) return true;
+        const level =
+          p.crowdLevel ??
+          traffic?.districts.find((d) => d.district === p.district)?.crowdLevel;
+        return level === "low";
+      })
       .filter((p) => matchesNaturalQuery(p, search))
       .sort((a, b) => {
         if (env.recommendIndoor && a.setting !== b.setting) {
@@ -305,7 +344,7 @@ export function ExplorerLedger({
         }
         return (b.googleRating ?? 4.7) - (a.googleRating ?? 4.7);
       });
-  }, [pulses, vibe, districtFilter, timeSlot, search, env.recommendIndoor]);
+  }, [pulses, vibe, districtFilter, timeSlot, onlyLowCrowd, traffic, search, env.recommendIndoor]);
 
   // Curate a sequence of nearby Pulses into a Trip based on selected duration
   const plannedTrip = useMemo(() => {
@@ -316,29 +355,62 @@ export function ExplorerLedger({
       if (env.recommendIndoor && a.setting !== b.setting) {
         return a.setting === "indoor" ? -1 : 1;
       }
+      const aHigh = a.crowdLevel === "high" ? 1 : 0;
+      const bHigh = b.crowdLevel === "high" ? 1 : 0;
+      if (aHigh !== bHigh) return aHigh - bHigh;
       return toMinutes(a.startsAt) - toMinutes(b.startsAt);
     });
 
-    const chosen: Array<{ pulse: Pulse; distanceFromPrevKm: number }> = [];
+    const chosen: Array<{
+      pulse: Pulse;
+      distanceFromPrevKm: number;
+      travelMinutesFromPrev: number;
+    }> = [];
     const first = pool.shift();
     if (!first) return [];
-    chosen.push({ pulse: first, distanceFromPrevKm: 0 });
+    chosen.push({ pulse: first, distanceFromPrevKm: 0, travelMinutesFromPrev: 0 });
 
     while (chosen.length < config.stops && pool.length > 0) {
       const last = chosen[chosen.length - 1].pulse;
-      pool.sort(
-        (a, b) =>
-          haversineKm(last.lat, last.lng, a.lat, a.lng) -
-          haversineKm(last.lat, last.lng, b.lat, b.lng)
-      );
+      pool.sort((a, b) => {
+        const scoreA =
+          haversineKm(last.lat, last.lng, a.lat, a.lng) + (a.crowdLevel === "high" ? 1.2 : 0);
+        const scoreB =
+          haversineKm(last.lat, last.lng, b.lat, b.lng) + (b.crowdLevel === "high" ? 1.2 : 0);
+        return scoreA - scoreB;
+      });
       const next = pool.shift()!;
+      const distanceFromPrevKm = haversineKm(last.lat, last.lng, next.lat, next.lng);
       chosen.push({
         pulse: next,
-        distanceFromPrevKm: haversineKm(last.lat, last.lng, next.lat, next.lng),
+        distanceFromPrevKm,
+        travelMinutesFromPrev: estimateTripLegMinutes(last, next, distanceFromPrevKm, traffic),
       });
     }
     return chosen;
-  }, [filtered, tripHours, env.recommendIndoor]);
+  }, [filtered, tripHours, env.recommendIndoor, traffic]);
+
+  const totalTravelMinutes = useMemo(
+    () => plannedTrip.reduce((sum, stop) => sum + stop.travelMinutesFromPrev, 0),
+    [plannedTrip]
+  );
+  const sightseeingMinutes = Math.max(0, tripHours * 60 - totalTravelMinutes);
+  const sightHours = Math.floor(sightseeingMinutes / 60);
+  const sightMins = sightseeingMinutes % 60;
+
+  const tripGoogleMapsUrl = useMemo(() => {
+    if (plannedTrip.length === 0) return null;
+    const first = plannedTrip[0].pulse;
+    if (plannedTrip.length === 1) {
+      return first.googleMapsUrl ?? `https://www.google.com/maps/search/?api=1&query=${first.lat},${first.lng}`;
+    }
+    const last = plannedTrip[plannedTrip.length - 1].pulse;
+    const waypoints = plannedTrip
+      .slice(1, -1)
+      .map((stop) => `${stop.pulse.lat},${stop.pulse.lng}`)
+      .join("|");
+    return `https://www.google.com/maps/dir/?api=1&origin=${first.lat},${first.lng}&destination=${last.lat},${last.lng}${waypoints ? `&waypoints=${waypoints}` : ""}&travelmode=driving`;
+  }, [plannedTrip]);
 
   async function claimPassFor(pulseId: string) {
     setClaimingId(pulseId);
@@ -423,6 +495,14 @@ export function ExplorerLedger({
         >
           {searchingIntent ? "กำลังค้น..." : "ค้นหา"}
         </button>
+        <button
+          type="button"
+          className={`chip ${onlyLowCrowd ? "chip-jade-active" : ""}`}
+          aria-pressed={onlyLowCrowd}
+          onClick={() => setOnlyLowCrowd((prev) => !prev)}
+        >
+          เลี่ยงคนเยอะ (โล่ง)
+        </button>
         <details className="quick-vibe-filter-dd">
           <summary aria-label="เปิดเมนูตัวกรอง" title="เมนูตัวกรอง">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -433,14 +513,6 @@ export function ExplorerLedger({
             </svg>
           </summary>
           <div className="quick-vibe-filter-panel">
-            <div className="quick-vibe-filter-group">
-              <span className="quick-vibe-filter-label">ย่านเชียงใหม่</span>
-              <div className="chip-row">
-                {DISTRICTS.map((d) => (
-                  <button key={d} type="button" className={`chip ${districtFilter === d ? "chip-active" : ""}`} onClick={() => setDistrictFilter(d)}>{d}</button>
-                ))}
-              </div>
-            </div>
             <div className="quick-vibe-filter-group">
               <span className="quick-vibe-filter-label">ฟีลและพื้นที่</span>
               <div className="chip-row">
@@ -457,44 +529,111 @@ export function ExplorerLedger({
                 ))}
               </div>
             </div>
-            <div className="quick-vibe-filter-group">
-              <span className="quick-vibe-filter-label">จัดทริปอัตโนมัติ</span>
-              <div className="chip-row">
-                {TRIP_DURATIONS.map((td) => (
-                  <button key={td.hours} type="button" className={`chip ${tripHours === td.hours ? "chip-active" : ""}`} onClick={() => setTripHours(td.hours)}>{td.label}</button>
-                ))}
-              </div>
-            </div>
           </div>
         </details>
       </form>
 
+      {/* Surface District & Trip Planner Controls directly on / */}
+      <div className="explorer-toolbar" aria-label="ตัวกรองย่าน และจัดทริปอัตโนมัติ">
+        <div className="explorer-toolbar-row">
+          <div className="explorer-toolbar-group">
+            <span className="explorer-toolbar-label">ย่านเชียงใหม่</span>
+            <div className="chip-row">
+              {DISTRICTS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`chip ${districtFilter === d ? "chip-active" : ""}`}
+                  onClick={() => setDistrictFilter(d)}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="explorer-toolbar-row">
+          <div className="explorer-toolbar-group">
+            <span className="explorer-toolbar-label">จัดทริปอัตโนมัติ</span>
+            <div className="chip-row">
+              {TRIP_DURATIONS.filter((td) => td.hours > 0).map((td) => (
+                <button
+                  key={td.hours}
+                  type="button"
+                  className={`chip ${tripHours === td.hours ? "chip-active" : ""}`}
+                  onClick={() => setTripHours(tripHours === td.hours ? 0 : td.hours)}
+                >
+                  {td.hours} ชม.
+                </button>
+              ))}
+              {tripHours > 0 && (
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => setTripHours(0)}
+                >
+                  ปิดโหมดทริป
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Recommended Trip Itinerary Panel */}
       {tripHours > 0 && plannedTrip.length > 0 && (
         <section className="trip-panel" aria-label="แผนการเที่ยวแบบเป็นทริป">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-            <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-              <RouteIcon style={{ color: "var(--terracotta)" }} />
-              <span>
-                ทริปแนะนำ {tripHours} ชม. ({plannedTrip.length} จุดใกล้กันในเชียงใหม่)
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.65rem" }}>
+            <div style={{ display: "grid", gap: "0.25rem" }}>
+              <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                <RouteIcon style={{ color: "var(--terracotta)" }} />
+                <span>
+                  ทริปแนะนำ {tripHours} ชม. ({plannedTrip.length} จุดใกล้กันในเชียงใหม่)
+                </span>
+              </h2>
+              <div className="muted mono" style={{ fontSize: "0.78rem" }}>
+                งบทริป {tripHours} ชม. • เดินทางรวม ~{totalTravelMinutes} นาที • เวลาเที่ยวจริง {sightHours} ชม. {sightMins} นาที
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <span className="pill pill-jade">
+                {env.recommendIndoor ? "คัดในร่มหลบฝุ่น PM2.5 และเลี่ยงหนาแน่น" : "เรียงตามระยะใกล้สุดและเลี่ยงหนาแน่น"}
               </span>
-            </h2>
-            <span className="pill pill-jade">
-              {env.recommendIndoor ? "คัดในร่มหลบฝุ่น PM2.5 ให้ก่อน" : "เรียงตามเวลาและระยะทางใกล้สุด"}
-            </span>
+              {tripGoogleMapsUrl && (
+                <a
+                  href={tripGoogleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-outline btn-sm"
+                >
+                  <span>เปิดเส้นทางทริปใน Google Maps</span>
+                  <ExternalLinkIcon />
+                </a>
+              )}
+            </div>
           </div>
 
           <div className="trip-stops">
-            {plannedTrip.map(({ pulse, distanceFromPrevKm }, idx) => {
+            {plannedTrip.map(({ pulse, distanceFromPrevKm, travelMinutesFromPrev }, idx) => {
               const code = cardPasses[pulse.id];
+              const stopCrowdLevel =
+                pulse.crowdLevel ??
+                traffic?.districts.find((d) => d.district === pulse.district)?.crowdLevel;
+              const stopCrowdMeta = stopCrowdLevel ? CROWD_META[stopCrowdLevel] : null;
               return (
                 <div key={pulse.id} className="trip-stop">
                   <div style={{ display: "grid", gap: "0.3rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
-                      <span className="pill pill-terracotta mono">จุดที่ {idx + 1}</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                        <span className="pill pill-terracotta mono">จุดที่ {idx + 1}</span>
+                        {stopCrowdMeta && (
+                          <span className={stopCrowdMeta.pillClass}>{stopCrowdMeta.label}</span>
+                        )}
+                      </div>
                       <span className="mono muted" style={{ fontSize: "0.75rem" }}>
                         {pulse.startsAt}–{pulse.endsAt}
-                        {idx > 0 ? ` • +${distanceFromPrevKm} กม.` : ""}
+                        {idx > 0 ? ` • +${distanceFromPrevKm} กม. • ~${travelMinutesFromPrev} นาที` : ""}
                       </span>
                     </div>
                     <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{pulse.title}</div>
@@ -557,6 +696,10 @@ export function ExplorerLedger({
               const code = cardPasses[pulse.id];
               const err = cardErrors[pulse.id];
               const showReviews = Boolean(openReviews[pulse.id]);
+              const crowdLevel =
+                pulse.crowdLevel ??
+                traffic?.districts.find((d) => d.district === pulse.district)?.crowdLevel;
+              const crowdMeta = crowdLevel ? CROWD_META[crowdLevel] : null;
 
               return (
                 <article key={pulse.id} className="pulse-card">
@@ -598,6 +741,20 @@ export function ExplorerLedger({
                           {pulse.startsAt}–{pulse.endsAt}
                         </span>
                       </div>
+
+                      {crowdMeta && (
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.4rem", flexWrap: "wrap" }}>
+                          <span className="muted" style={{ fontSize: "0.74rem" }}>
+                            คาดการณ์บรรยากาศย่าน
+                          </span>
+                          <span
+                            className={crowdMeta.pillClass}
+                            title="คาดการณ์ความหนาแน่นจากสภาพจราจร ช่วงเวลา และยอด Pass"
+                          >
+                            {crowdMeta.label}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Google Rating & Reviews Bar */}
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.4rem", paddingTop: "0.3rem" }}>

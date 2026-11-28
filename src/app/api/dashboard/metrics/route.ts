@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { getChiangMaiEnvironment } from "@/lib/environment";
 import { getStoreStats, listHosts, listPulses, listTelemetry } from "@/lib/store";
+import { getChiangMaiTraffic } from "@/lib/traffic";
 import { DashboardMetrics } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [environment, pulses, hosts, stats, recentEvents] = await Promise.all([
+  const [environment, traffic, pulses, hosts, stats, recentEvents] = await Promise.all([
     getChiangMaiEnvironment(),
+    getChiangMaiTraffic(),
     listPulses(),
     listHosts(),
     getStoreStats(),
@@ -34,6 +36,7 @@ export async function GET() {
 
   const payload: DashboardMetrics = {
     environment,
+    traffic,
     kpis: {
       activePulses,
       verifiedHosts,

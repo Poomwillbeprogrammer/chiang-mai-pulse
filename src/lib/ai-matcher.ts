@@ -1,6 +1,18 @@
 import { GoogleGenAI } from "@google/genai";
 import { computeDistanceKm } from "@/lib/security";
-import { DistrictPm25, EnvironmentSnapshot, Pulse, RankedPulse } from "@/types/domain";
+import {
+  computeHybridCrowdScore,
+  estimateTravelMinutes,
+  getChiangMaiTraffic,
+} from "@/lib/traffic";
+import {
+  CrowdLevel,
+  DistrictPm25,
+  EnvironmentSnapshot,
+  Pulse,
+  RankedPulse,
+  TrafficSnapshot,
+} from "@/types/domain";
 
 export interface ExplorerIntent {
   district?: string;
@@ -17,6 +29,7 @@ interface RankInput {
   query?: string;
   pulses: Pulse[];
   hostPlans?: Record<string, string>;
+  traffic?: TrafficSnapshot;
 }
 
 interface RankResult {
@@ -34,6 +47,7 @@ export interface LineTripInput {
   pulses: Pulse[];
   hostPlans?: Record<string, string>;
   query?: string;
+  traffic?: TrafficSnapshot;
 }
 
 export interface LineTripStop {
@@ -41,8 +55,12 @@ export interface LineTripStop {
   pulse: Pulse;
   distanceFromStartKm: number;
   distanceFromPrevKm: number;
+  travelMinutesFromPrev: number;
   timeSlot: string;
   districtPm25: number;
+  crowdLevel: CrowdLevel;
+  crowdScore: number;
+  crowdLabelTh: string;
   reasonTh: string;
   featured: boolean;
 }
@@ -51,6 +69,8 @@ export interface LineTripResult {
   durationHours: number;
   stops: LineTripStop[];
   totalDistanceKm: number;
+  totalTravelMinutes: number;
+  sightseeingMinutes: number;
   summaryTh: string;
   usedLlm: boolean;
   provider: "groq" | "deterministic";
@@ -86,6 +106,12 @@ const VALID_VIBES = new Set<NonNullable<ExplorerIntent["vibe"]>>([
 ]);
 
 const VALID_DISTRICTS = new Set(DISTRICT_ALIASES.map((d) => d.district));
+
+function formatCrowdLabelTh(level: CrowdLevel): "โล่ง" | "คึกคัก" | "หนาแน่น" {
+  if (level === "low") return "โล่ง";
+  if (level === "moderate") return "คึกคัก";
+  return "หนาแน่น";
+}
 
 export function getDistrictEnvironment(
   district: string,
@@ -260,20 +286,37 @@ export async function parseExplorerIntent(text: string): Promise<ExplorerIntent>
   }
 }
 
-function buildFallbackReason(pulse: Pulse, distanceKm: number, env: EnvironmentSnapshot): string {
+function buildFallbackReason(
+  pulse: Pulse,
+  distanceKm: number,
+  env: EnvironmentSnapshot,
+  crowdLabelTh?: string,
+  travelMinutes?: number
+): string {
   const districtEnv = getDistrictEnvironment(pulse.district, env);
+  const travelSuffix = travelMinutes ? ` (~${travelMinutes} นาทีเดินทาง)` : "";
   if (districtEnv.recommendIndoor && pulse.setting === "indoor") {
-    return `ห่าง ${distanceKm} กม. ย่าน${pulse.district} พื้นที่ในร่มช่วยหลบฝุ่น (PM2.5 ${districtEnv.pm25} µg/m³)`;
+    return `ห่าง ${distanceKm} กม.${travelSuffix} ย่าน${pulse.district} ในร่มหลบฝุ่น (PM2.5 ${districtEnv.pm25} µg/m³)`;
   }
   if (!districtEnv.recommendIndoor && pulse.setting === "outdoor") {
-    return `ห่าง ${distanceKm} กม. ย่าน${pulse.district} อากาศดี (PM2.5 ${districtEnv.pm25} µg/m³) เหมาะเดินกลางแจ้ง`;
+    return `ห่าง ${distanceKm} กม.${travelSuffix} ย่าน${pulse.district} อากาศดี${crowdLabelTh ? ` · ${crowdLabelTh}` : ""}`;
   }
-  return `ห่าง ${distanceKm} กม. ย่าน${pulse.district} (PM2.5 ${districtEnv.pm25} µg/m³) · ${pulse.passPerk}`;
+  return `ห่าง ${distanceKm} กม.${travelSuffix} ย่าน${pulse.district}${crowdLabelTh ? ` · ${crowdLabelTh}` : ""} · ${pulse.passPerk}`;
+}
+
+interface CandidateWithTraffic {
+  pulse: Pulse;
+  distanceKm: number;
+  districtPm25: number;
+  crowdLevel: CrowdLevel;
+  crowdScore: number;
+  crowdLabelTh: string;
+  estimatedTravelMinutes: number;
 }
 
 function parseLlmTop3(
   rawText: string,
-  candidates: Array<{ pulse: Pulse; distanceKm: number }>,
+  candidates: CandidateWithTraffic[],
   env: EnvironmentSnapshot
 ): RankedPulse[] {
   const jsonMatch = rawText.match(/\[[\s\S]*\]/);
@@ -290,7 +333,18 @@ function parseLlmTop3(
     result.push({
       pulse: found.pulse,
       distanceKm: found.distanceKm,
-      reasonTh: item.reasonTh?.trim() || buildFallbackReason(found.pulse, found.distanceKm, env),
+      reasonTh:
+        item.reasonTh?.trim() ||
+        buildFallbackReason(
+          found.pulse,
+          found.distanceKm,
+          env,
+          found.crowdLabelTh,
+          found.estimatedTravelMinutes
+        ),
+      crowdLevel: found.crowdLevel,
+      crowdScore: found.crowdScore,
+      estimatedTravelMinutes: found.estimatedTravelMinutes,
     });
     if (result.length === 3) break;
   }
@@ -305,17 +359,24 @@ function scorePulseCandidate(params: {
   normalizedQuery: string;
   intent: ExplorerIntent;
   hostPlans?: Record<string, string>;
+  crowdLevel?: CrowdLevel;
 }): number {
-  const { pulse, distanceKm, env, normalizedQuery, intent, hostPlans } = params;
+  const { pulse, distanceKm, env, normalizedQuery, intent, hostPlans, crowdLevel } = params;
   const districtEnv = getDistrictEnvironment(pulse.district, env);
 
   let score = Math.max(0, 10 - distanceKm);
 
-  // Per-district PM2.5 indoor safety weighting
+  // Per-district PM2.5 indoor safety weighting (10-pt swing when PM2.5 > 37.5)
   if (districtEnv.recommendIndoor) {
     score += pulse.setting === "indoor" ? 6 : -4;
   } else if (pulse.setting === "outdoor") {
     score += 1.5;
+  }
+
+  // Crowd dispersion penalty: gently steer Explorers away from crowded zones
+  // without overriding PM2.5 > 37.5 indoor safety (+6 vs -4 swing stays intact).
+  if (crowdLevel === "high") {
+    score -= 3;
   }
 
   // Ethical Featured Host boost (never overrides PM2.5 > 37.5 indoor safety)
@@ -338,8 +399,8 @@ function scorePulseCandidate(params: {
 
 /**
  * Context-Aware AI Matcher:
- * 1) Computes distances strictly in RAM (never stores Explorer GPS).
- * 2) Uses Per-District PM2.5 + ethical Featured Host boost in deterministic pre-filter.
+ * 1) Computes distances & travel times strictly in RAM (never stores Explorer GPS).
+ * 2) Uses Per-District PM2.5 + Hybrid Crowd Dispersion + ethical Featured Host boost.
  * 3) Tries Groq Free Tier (llama-3.1-8b-instant, 0 THB) -> Gemini Flash-Lite -> Deterministic fallback.
  */
 export async function rankPulses({
@@ -349,15 +410,18 @@ export async function rankPulses({
   query,
   pulses,
   hostPlans,
+  traffic,
 }: RankInput): Promise<RankResult> {
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const intent = parseExplorerIntentDeterministic(query ?? "");
+  const activeTraffic = traffic ?? (await getChiangMaiTraffic());
 
-  const candidates = pulses
+  const preCandidates = pulses
     .filter((p) => p.claimedPasses < p.maxPasses)
     .map((pulse) => {
       const distanceKm = Math.round(computeDistanceKm(lat, lng, pulse.lat, pulse.lng) * 10) / 10;
       const districtEnv = getDistrictEnvironment(pulse.district, env);
+      const crowd = computeHybridCrowdScore(pulse, activeTraffic);
       const score = scorePulseCandidate({
         pulse,
         distanceKm,
@@ -365,21 +429,60 @@ export async function rankPulses({
         normalizedQuery,
         intent,
         hostPlans,
+        crowdLevel: crowd.level,
       });
 
-      return { pulse, distanceKm, districtPm25: districtEnv.pm25, score };
+      return {
+        pulse,
+        distanceKm,
+        districtPm25: districtEnv.pm25,
+        crowdLevel: crowd.level,
+        crowdScore: crowd.score,
+        crowdLabelTh: formatCrowdLabelTh(crowd.level),
+        score,
+      };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 6);
 
-  if (candidates.length === 0) {
+  if (preCandidates.length === 0) {
     return { ranked: [], usedLlm: false, provider: "deterministic", estimatedTokens: 0 };
   }
+
+  // Compute flow-cache travel minutes in RAM for the top 6 candidates
+  const candidates: CandidateWithTraffic[] = await Promise.all(
+    preCandidates.map(async (c) => {
+      const estimatedTravelMinutes = await estimateTravelMinutes(
+        { lat, lng },
+        { lat: c.pulse.lat, lng: c.pulse.lng, district: c.pulse.district },
+        activeTraffic,
+        false
+      );
+      return {
+        pulse: c.pulse,
+        distanceKm: c.distanceKm,
+        districtPm25: c.districtPm25,
+        crowdLevel: c.crowdLevel,
+        crowdScore: c.crowdScore,
+        crowdLabelTh: c.crowdLabelTh,
+        estimatedTravelMinutes,
+      };
+    })
+  );
 
   const deterministicTop3: RankedPulse[] = candidates.slice(0, 3).map((c) => ({
     pulse: c.pulse,
     distanceKm: c.distanceKm,
-    reasonTh: buildFallbackReason(c.pulse, c.distanceKm, env),
+    reasonTh: buildFallbackReason(
+      c.pulse,
+      c.distanceKm,
+      env,
+      c.crowdLabelTh,
+      c.estimatedTravelMinutes
+    ),
+    crowdLevel: c.crowdLevel,
+    crowdScore: c.crowdScore,
+    estimatedTravelMinutes: c.estimatedTravelMinutes,
   }));
 
   const compact = candidates.map((c) => ({
@@ -389,15 +492,17 @@ export async function rankPulses({
     setting: c.pulse.setting,
     district: c.pulse.district,
     districtPm25: c.districtPm25,
+    crowdLabelTh: c.crowdLabelTh,
     distanceKm: c.distanceKm,
+    estimatedTravelMinutes: c.estimatedTravelMinutes,
     passPerk: c.pulse.passPerk,
   }));
 
   const prompt = [
     `You are Painaidee_CNX editorial local guide for Chiang Mai.`,
-    `City average PM2.5: ${env.pm25} µg/m³. Prioritize each candidate's districtPm25 and indoor safety if districtPm25 > 37.5.`,
+    `City average PM2.5: ${env.pm25} µg/m³. Prioritize each candidate's districtPm25, indoor safety if districtPm25 > 37.5, and calmer crowdLabelTh.`,
     normalizedQuery ? `Explorer query: "${query}".` : `Explorer shared live location.`,
-    `Pick the best 3 Pulses from these candidates and write 1 crisp, natural Thai sentence (<= 85 chars, NO emojis) explaining why each fits right now (mention distance, district, or PM2.5/setting).`,
+    `Pick the best 3 Pulses from these candidates and write 1 crisp, natural Thai sentence (<= 85 chars, NO emojis) explaining why each fits right now (mention travel minutes, district, crowd vibe, or PM2.5/setting).`,
     `Return ONLY a raw JSON array: [{"pulseId":"...","reasonTh":"..."}]`,
     `Candidates: ${JSON.stringify(compact)}`,
   ].join("\n");
@@ -509,7 +614,8 @@ function getBangkokStartMinutes(): number {
 /**
  * Curates a time-boxed 2-stop (2h) or 3-stop (4h) Chiang Mai Trip in RAM.
  * Chains nearby Pulses with category diversity, per-district PM2.5 safety,
- * ethical host boosts, and optional Groq 1-sentence Thai reasons.
+ * hybrid crowd dispersion, real-time hop travel minutes, ethical host boosts,
+ * and optional Groq 1-sentence Thai reasons.
  */
 export async function buildLineTrip({
   lat,
@@ -519,6 +625,7 @@ export async function buildLineTrip({
   pulses,
   hostPlans,
   query,
+  traffic,
 }: LineTripInput): Promise<LineTripResult> {
   const normalizedDuration = durationHours <= 2 ? 2 : 4;
   const targetStops = normalizedDuration <= 2 ? 2 : 3;
@@ -529,6 +636,8 @@ export async function buildLineTrip({
       durationHours: normalizedDuration,
       stops: [],
       totalDistanceKm: 0,
+      totalTravelMinutes: 0,
+      sightseeingMinutes: normalizedDuration * 60,
       summaryTh: "ยังไม่พบกิจกรรมที่เปิดรับ Pass สำหรับจัดทริปในตอนนี้",
       usedLlm: false,
       provider: "deterministic",
@@ -536,6 +645,7 @@ export async function buildLineTrip({
     };
   }
 
+  const activeTraffic = traffic ?? (await getChiangMaiTraffic());
   const normalizedQuery = query?.trim().toLowerCase() ?? "";
   const intent = parseExplorerIntentDeterministic(query ?? "");
 
@@ -544,6 +654,9 @@ export async function buildLineTrip({
     distanceFromStartKm: number;
     distanceFromPrevKm: number;
     districtPm25: number;
+    crowdLevel: CrowdLevel;
+    crowdScore: number;
+    crowdLabelTh: string;
     featured: boolean;
   }> = [];
 
@@ -558,9 +671,12 @@ export async function buildLineTrip({
 
     const scored = remaining
       .map((pulse) => {
-        const distPrev = Math.round(computeDistanceKm(anchorLat, anchorLng, pulse.lat, pulse.lng) * 10) / 10;
-        const distStart = Math.round(computeDistanceKm(lat, lng, pulse.lat, pulse.lng) * 10) / 10;
+        const distPrev =
+          Math.round(computeDistanceKm(anchorLat, anchorLng, pulse.lat, pulse.lng) * 10) / 10;
+        const distStart =
+          Math.round(computeDistanceKm(lat, lng, pulse.lat, pulse.lng) * 10) / 10;
         const districtEnv = getDistrictEnvironment(pulse.district, env);
+        const crowd = computeHybridCrowdScore(pulse, activeTraffic);
 
         let score = scorePulseCandidate({
           pulse,
@@ -569,6 +685,7 @@ export async function buildLineTrip({
           normalizedQuery,
           intent,
           hostPlans,
+          crowdLevel: crowd.level,
         });
 
         // Encourage varied stops across a Trip
@@ -584,6 +701,9 @@ export async function buildLineTrip({
           distanceFromStartKm: distStart,
           distanceFromPrevKm: distPrev,
           districtPm25: districtEnv.pm25,
+          crowdLevel: crowd.level,
+          crowdScore: crowd.score,
+          crowdLabelTh: formatCrowdLabelTh(crowd.level),
           featured,
           score,
         };
@@ -598,29 +718,60 @@ export async function buildLineTrip({
     anchorLng = best.pulse.lng;
   }
 
-  const startMinutes = getBangkokStartMinutes();
-  const minutesPerStop = Math.floor((normalizedDuration * 60) / picked.length);
+  // Selectively use TomTom Routing API for Trip stops when TOMTOM_API_KEY is configured
+  const useTomTomRouting = Boolean(process.env.TOMTOM_API_KEY?.trim());
+  const travelMinutesList = await Promise.all(
+    picked.map((item, idx) => {
+      const from =
+        idx === 0
+          ? { lat, lng }
+          : {
+              lat: picked[idx - 1].pulse.lat,
+              lng: picked[idx - 1].pulse.lng,
+              district: picked[idx - 1].pulse.district,
+            };
+      const to = {
+        lat: item.pulse.lat,
+        lng: item.pulse.lng,
+        district: item.pulse.district,
+      };
+      return estimateTravelMinutes(from, to, activeTraffic, useTomTomRouting);
+    })
+  );
 
+  const totalTravelMinutes = travelMinutesList.reduce((sum, m) => sum + m, 0);
+  const sightseeingMinutes = Math.max(30, normalizedDuration * 60 - totalTravelMinutes);
+  const minutesPerStop = Math.max(25, Math.floor(sightseeingMinutes / picked.length));
+
+  let cursorMinutes = getBangkokStartMinutes();
   const stops: LineTripStop[] = picked.map((item, idx) => {
-    const slotStart = startMinutes + idx * minutesPerStop;
+    const travelMin = travelMinutesList[idx] ?? 5;
+    cursorMinutes += travelMin;
+    const slotStart = cursorMinutes;
     const slotEnd = slotStart + minutesPerStop;
+    cursorMinutes = slotEnd;
+
     const hopNote =
       idx === 0
-        ? `เริ่มจุดแรกห่าง ${item.distanceFromStartKm} กม.`
-        : `ต่อจากจุดก่อนหน้าเพียง ${item.distanceFromPrevKm} กม.`;
+        ? `เริ่มจุดแรกห่าง ${item.distanceFromStartKm} กม. (~${travelMin} นาทีเดินทาง)`
+        : `ต่อจากจุดก่อนหน้า ${item.distanceFromPrevKm} กม. (~${travelMin} นาทีเดินทาง)`;
 
     const airNote =
       item.districtPm25 > 37.5 && item.pulse.setting === "indoor"
-        ? `พื้นที่ในร่มหลบฝุ่น (PM2.5 ${item.districtPm25})`
-        : `ย่าน${item.pulse.district} (PM2.5 ${item.districtPm25})`;
+        ? `ในร่มหลบฝุ่น (PM2.5 ${item.districtPm25})`
+        : `${item.crowdLabelTh} · PM2.5 ${item.districtPm25}`;
 
     return {
       stopNumber: idx + 1,
       pulse: item.pulse,
       distanceFromStartKm: item.distanceFromStartKm,
       distanceFromPrevKm: item.distanceFromPrevKm,
+      travelMinutesFromPrev: travelMin,
       timeSlot: `${formatClock(slotStart)}–${formatClock(slotEnd)}`,
       districtPm25: item.districtPm25,
+      crowdLevel: item.crowdLevel,
+      crowdScore: item.crowdScore,
+      crowdLabelTh: item.crowdLabelTh,
       reasonTh: `${hopNote} · ${airNote}`,
       featured: item.featured,
     };
@@ -643,13 +794,15 @@ export async function buildLineTrip({
         district: s.pulse.district,
         setting: s.pulse.setting,
         districtPm25: s.districtPm25,
+        crowdLabelTh: s.crowdLabelTh,
         distanceFromPrevKm: s.distanceFromPrevKm,
+        travelMinutesFromPrev: s.travelMinutesFromPrev,
         timeSlot: s.timeSlot,
       }));
 
       const prompt = [
         `You are Painaidee_CNX editorial trip curator in Chiang Mai.`,
-        `For this ${normalizedDuration}-hour Trip, write 1 crisp Thai sentence (<= 80 chars, NO emojis) per stop explaining why it flows well at that time and PM2.5.`,
+        `For this ${normalizedDuration}-hour Trip, write 1 crisp Thai sentence (<= 80 chars, NO emojis) per stop explaining why it flows well at that time, crowd vibe, travel minutes, and PM2.5.`,
         `Return ONLY raw JSON array: [{"pulseId":"...","reasonTh":"..."}]`,
         `Stops: ${JSON.stringify(compactStops)}`,
       ].join("\n");
@@ -703,15 +856,20 @@ export async function buildLineTrip({
   }
 
   const districtsSummary = Array.from(new Set(stops.map((s) => s.pulse.district))).join(" → ");
-  const summaryTh = `ทริป ${normalizedDuration} ชม. (${stops.length} จุด · ${districtsSummary}) รวมระยะทาง ${totalDistanceKm} กม.`;
+  const summaryTh = `ทริป ${normalizedDuration} ชม. (${stops.length} จุด · ${districtsSummary}) เดินทางรวม ~${totalTravelMinutes} นาที · เที่ยวจริง ~${sightseeingMinutes} นาที`;
 
   return {
     durationHours: normalizedDuration,
     stops,
     totalDistanceKm,
+    totalTravelMinutes,
+    sightseeingMinutes,
     summaryTh,
     usedLlm,
     provider,
     estimatedTokens,
   };
 }
+
+// Alias matching trafic.md spec naming
+export const planLineTrip = buildLineTrip;

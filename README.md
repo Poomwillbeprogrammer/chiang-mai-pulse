@@ -25,4 +25,6 @@ LINE_CHANNEL_ACCESS_TOKEN=your_line_token
 LINE_CHANNEL_SECRET=your_line_secret
 GEMINI_API_KEY=your_gemini_key
 PASS_HMAC_SECRET=your_random_secret
+# Optional: TomTom Traffic Flow & Routing API (falls back to baseline peak-hour model when unset)
+TOMTOM_API_KEY=
 ```

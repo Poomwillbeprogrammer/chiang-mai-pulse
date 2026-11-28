@@ -2,6 +2,8 @@ export type UserRole = "explorer" | "host" | "admin";
 
 export type SubscriptionPlan = "free" | "pro" | "city_partner";
 
+export type CrowdLevel = "low" | "moderate" | "high";
+
 export interface SessionUser {
   role: "host" | "admin";
   username: string;
@@ -46,6 +48,9 @@ export interface Pulse {
   googleReviewCount?: number;
   googleReviews?: GoogleReview[];
   googleMapsUrl?: string;
+  crowdLevel?: CrowdLevel;
+  crowdScore?: number;
+  estimatedTravelMinutes?: number;
 }
 
 export interface Pass {
@@ -77,6 +82,27 @@ export interface EnvironmentSnapshot {
   districts?: DistrictPm25[];
 }
 
+export interface DistrictTraffic {
+  district: string;
+  lat: number;
+  lng: number;
+  currentSpeed: number;
+  freeFlowSpeed: number;
+  congestionRatio: number;
+  crowdScore: number;
+  crowdLevel: CrowdLevel;
+  source: string;
+  fetchedAt: string;
+}
+
+export interface TrafficSnapshot {
+  city: "Chiang Mai";
+  districts: DistrictTraffic[];
+  averageCongestionPct: number;
+  source: string;
+  fetchedAt: string;
+}
+
 export type TelemetryEventType =
   | "discovery_ram_only"
   | "pass_claimed"
@@ -98,10 +124,14 @@ export interface RankedPulse {
   pulse: Pulse;
   distanceKm: number;
   reasonTh: string;
+  crowdLevel?: CrowdLevel;
+  crowdScore?: number;
+  estimatedTravelMinutes?: number;
 }
 
 export interface DashboardMetrics {
   environment: EnvironmentSnapshot;
+  traffic?: TrafficSnapshot;
   kpis: {
     activePulses: number;
     verifiedHosts: number;

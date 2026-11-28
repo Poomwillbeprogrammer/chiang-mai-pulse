@@ -1,5 +1,5 @@
 import { getDistrictEnvironment, LineTripResult } from "@/lib/ai-matcher";
-import { EnvironmentSnapshot, Pass, Pulse, RankedPulse } from "@/types/domain";
+import { CrowdLevel, EnvironmentSnapshot, Pass, Pulse, RankedPulse } from "@/types/domain";
 
 const SITE_ORIGIN = "https://chiang-mai-pulse.vercel.app";
 
@@ -35,6 +35,19 @@ function getPulseMapsUrl(pulse: Pulse): string {
 function isFeaturedHost(hostId: string, hostPlans?: Record<string, string>): boolean {
   const plan = hostPlans?.[hostId];
   return plan === "pro" || plan === "city_partner";
+}
+
+function getCrowdBadge(level?: CrowdLevel): { label: string; color: string } | null {
+  if (level === "low") {
+    return { label: "โล่ง", color: COLORS.jadeVerified };
+  }
+  if (level === "moderate") {
+    return { label: "คึกคัก", color: COLORS.amberAqi };
+  }
+  if (level === "high") {
+    return { label: "หนาแน่น", color: COLORS.terracotta };
+  }
+  return null;
 }
 
 function buildMetaPill(text: string, textColor: string, bgColor: string, borderColor?: string) {
@@ -113,12 +126,15 @@ export function buildPulseCarouselFlex(
   env: EnvironmentSnapshot,
   hostPlans?: Record<string, string>
 ) {
-  const bubbles = ranked.slice(0, 3).map(({ pulse, distanceKm, reasonTh }) => {
+  const bubbles = ranked.slice(0, 3).map((item) => {
+    const { pulse, distanceKm, reasonTh, crowdLevel, estimatedTravelMinutes } = item;
     const remaining = Math.max(0, pulse.maxPasses - pulse.claimedPasses);
     const districtEnv = getDistrictEnvironment(pulse.district, env);
     const pmColor = districtEnv.recommendIndoor ? COLORS.amberAqi : COLORS.jadeVerified;
     const settingTag = pulse.setting === "indoor" ? "INDOOR" : "OUTDOOR";
     const featured = isFeaturedHost(pulse.hostId, hostPlans);
+    const crowdBadge = getCrowdBadge(crowdLevel ?? pulse.crowdLevel);
+    const travelMin = estimatedTravelMinutes ?? pulse.estimatedTravelMinutes;
 
     const topMetaContents: Array<Record<string, unknown>> = [
       {
@@ -138,11 +154,21 @@ export function buildPulseCarouselFlex(
       ),
     ];
 
+    const statusPills: Array<Record<string, unknown>> = [];
+    if (crowdBadge) {
+      statusPills.push(
+        buildMetaPill(crowdBadge.label, crowdBadge.color, COLORS.stonePaper, COLORS.hairlineRule)
+      );
+    }
     if (featured) {
-      topMetaContents.push(
+      statusPills.push(
         buildMetaPill("FEATURED", COLORS.terracotta, COLORS.stonePaper, COLORS.hairlineRule)
       );
     }
+
+    const timeAndDistance = `${pulse.startsAt}–${pulse.endsAt} · ${distanceKm} กม.${
+      travelMin ? ` · ~${travelMin} นาทีเดินทาง` : ""
+    }`;
 
     const bodyContents: Array<Record<string, unknown>> = [
       {
@@ -152,6 +178,17 @@ export function buildPulseCarouselFlex(
         alignItems: "center",
         contents: topMetaContents,
       },
+      ...(statusPills.length > 0
+        ? [
+            {
+              type: "box",
+              layout: "horizontal",
+              spacing: "xs",
+              margin: "xs",
+              contents: statusPills,
+            },
+          ]
+        : []),
       {
         type: "text",
         text: pulse.title,
@@ -188,9 +225,10 @@ export function buildPulseCarouselFlex(
             : []),
           {
             type: "text",
-            text: `${pulse.startsAt}–${pulse.endsAt} · ${distanceKm} กม.`,
+            text: timeAndDistance,
             size: "xs",
             color: COLORS.mutedCaption,
+            wrap: true,
           },
         ],
       },
@@ -299,10 +337,11 @@ export function buildTripCarouselFlex(trip: LineTripResult, env: EnvironmentSnap
     const pmColor = stop.districtPm25 > 37.5 ? COLORS.amberAqi : COLORS.jadeVerified;
     const settingTag = pulse.setting === "indoor" ? "INDOOR" : "OUTDOOR";
     const stopLabel = `STOP ${String(stop.stopNumber).padStart(2, "0")}`;
+    const crowdBadge = getCrowdBadge(stop.crowdLevel);
     const hopText =
       stop.stopNumber === 1
-        ? `${stop.distanceFromStartKm} กม. จากจุดเริ่มต้น`
-        : `+${stop.distanceFromPrevKm} กม. จากจุดก่อนหน้า`;
+        ? `${stop.distanceFromStartKm} กม. จากจุดเริ่มต้น · ~${stop.travelMinutesFromPrev} นาทีเดินทาง`
+        : `+${stop.distanceFromPrevKm} กม. จากจุดก่อนหน้า · ~${stop.travelMinutesFromPrev} นาทีเดินทาง`;
 
     const topRowContents: Array<Record<string, unknown>> = [
       buildMetaPill(stopLabel, COLORS.ledgerWhite, COLORS.terracotta),
@@ -321,6 +360,21 @@ export function buildTripCarouselFlex(trip: LineTripResult, env: EnvironmentSnap
         COLORS.stonePaper,
         COLORS.hairlineRule
       ),
+    ];
+
+    const subMetaContents: Array<Record<string, unknown>> = [
+      {
+        type: "text",
+        text: `${pulse.district} · ${settingTag}${stop.featured ? " · FEATURED" : ""}`,
+        size: "xxs",
+        weight: "bold",
+        color: COLORS.mutedCaption,
+        flex: 1,
+        gravity: "center",
+      },
+      ...(crowdBadge
+        ? [buildMetaPill(crowdBadge.label, crowdBadge.color, COLORS.stonePaper, COLORS.hairlineRule)]
+        : []),
     ];
 
     return {
@@ -348,12 +402,12 @@ export function buildTripCarouselFlex(trip: LineTripResult, env: EnvironmentSnap
             contents: topRowContents,
           },
           {
-            type: "text",
-            text: `${pulse.district} · ${settingTag}${stop.featured ? " · FEATURED" : ""}`,
-            size: "xxs",
-            weight: "bold",
-            color: COLORS.mutedCaption,
+            type: "box",
+            layout: "horizontal",
+            spacing: "xs",
+            alignItems: "center",
             margin: "sm",
+            contents: subMetaContents,
           },
           {
             type: "text",
@@ -394,6 +448,7 @@ export function buildTripCarouselFlex(trip: LineTripResult, env: EnvironmentSnap
                 text: hopText,
                 size: "xs",
                 color: COLORS.mutedCaption,
+                wrap: true,
               },
             ],
           },

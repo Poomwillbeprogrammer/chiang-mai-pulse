@@ -14,6 +14,7 @@ import {
   verifyLineSignature,
 } from "@/lib/security";
 import { issuePass, listHosts, listPulses, logTelemetry } from "@/lib/store";
+import { getChiangMaiTraffic } from "@/lib/traffic";
 import { DistrictPm25, EnvironmentSnapshot } from "@/types/domain";
 
 const OLD_CITY_LAT = 18.7883;
@@ -94,8 +95,9 @@ export async function POST(req: NextRequest) {
     const source = (event.source as { userId?: string } | undefined) ?? {};
     const lineUserId = source.userId ?? "anonymous";
     const explorerHash = hashExplorerId(lineUserId);
-    const [env, pulses, hostPlans] = await Promise.all([
+    const [env, traffic, pulses, hostPlans] = await Promise.all([
       getChiangMaiEnvironment(),
+      getChiangMaiTraffic(),
       listPulses(),
       buildHostPlanMap(),
     ]);
@@ -115,6 +117,7 @@ export async function POST(req: NextRequest) {
           env,
           pulses,
           hostPlans,
+          traffic,
         });
 
         await logTelemetry({
@@ -169,6 +172,7 @@ export async function POST(req: NextRequest) {
             pulses,
             hostPlans,
             query: text,
+            traffic,
           });
 
           await logTelemetry({
@@ -206,6 +210,7 @@ export async function POST(req: NextRequest) {
             query: text,
             pulses,
             hostPlans,
+            traffic,
           });
 
           await logTelemetry({

@@ -179,8 +179,13 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Hero Map: Live Chiang Mai PM2.5 Map + Dust Particle Canvas */}
-      <ChiangMaiPmMap environment={metrics.environment} pulses={pulses} osmPlaces={osmPlaces} />
+      {/* Hero Map: Live Chiang Mai PM2.5 + Crowd Density Map */}
+      <ChiangMaiPmMap
+        environment={metrics.environment}
+        traffic={metrics.traffic}
+        pulses={pulses}
+        osmPlaces={osmPlaces}
+      />
 
       {/* Bottom 2-Column Row: Cost Meter & PDPA Audit Log (Admin-only) */}
       <div className="split-2">
@@ -216,7 +221,7 @@ export default function DashboardPage() {
                 <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.vercelAndSupabaseThb} THB</td>
               </tr>
               <tr>
-                <td style={{ paddingLeft: 0 }}>Groq / Gemini AI + Open-Meteo + OSM Map</td>
+                <td style={{ paddingLeft: 0 }}>Groq / Gemini AI + Open-Meteo + Traffic</td>
                 <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.geminiFlashLiteThb} THB</td>
               </tr>
             </tbody>

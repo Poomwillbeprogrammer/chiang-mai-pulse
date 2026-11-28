@@ -3,9 +3,16 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect, useRef, useState } from "react";
-import { WindIcon } from "@/components/Icons";
+import { ActivityIcon, WindIcon } from "@/components/Icons";
 import type { OsmPlace } from "@/lib/osm-places";
-import { DistrictPm25, EnvironmentSnapshot, Pulse } from "@/types/domain";
+import {
+  CrowdLevel,
+  DistrictPm25,
+  DistrictTraffic,
+  EnvironmentSnapshot,
+  Pulse,
+  TrafficSnapshot,
+} from "@/types/domain";
 
 interface DustParticle {
   x: number;
@@ -16,11 +23,122 @@ interface DustParticle {
   alpha: number;
 }
 
+type MapLayerMode = "pm25" | "crowd";
+
 function getAqiColor(pm25: number): string {
   if (pm25 <= 25) return "#0d7a5f";
   if (pm25 <= 37.5) return "#b45309";
   if (pm25 <= 75) return "#c84b31";
   return "#991b1b";
+}
+
+function getCrowdColor(level: CrowdLevel): string {
+  if (level === "low") return "#0d7a5f";
+  if (level === "moderate") return "#b45309";
+  return "#c84b31";
+}
+
+function getCrowdPillClass(level: CrowdLevel): string {
+  if (level === "low") return "pill-jade";
+  if (level === "moderate") return "pill-amber";
+  return "pill-terracotta";
+}
+
+function getCrowdLabelTh(level: CrowdLevel): string {
+  if (level === "low") return "โล่ง";
+  if (level === "moderate") return "คึกคัก";
+  return "หนาแน่น";
+}
+
+function classifyCrowdLevel(score: number): CrowdLevel {
+  if (score < 35) return "low";
+  if (score <= 70) return "moderate";
+  return "high";
+}
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function computeClientCrowdForPulse(
+  pulse: Pulse,
+  traffic?: TrafficSnapshot
+): { score: number; level: CrowdLevel; labelTh: string } | null {
+  if (pulse.crowdLevel && typeof pulse.crowdScore === "number") {
+    return {
+      score: pulse.crowdScore,
+      level: pulse.crowdLevel,
+      labelTh: getCrowdLabelTh(pulse.crowdLevel),
+    };
+  }
+  if (!traffic) return null;
+
+  let matched: DistrictTraffic | null =
+    traffic.districts.find((d) => d.district === pulse.district.trim()) ?? null;
+  if (!matched && traffic.districts.length > 0) {
+    matched = traffic.districts[0];
+    let minDist = haversineKm(pulse.lat, pulse.lng, matched.lat, matched.lng);
+    for (let i = 1; i < traffic.districts.length; i += 1) {
+      const candidate = traffic.districts[i];
+      const dist = haversineKm(pulse.lat, pulse.lng, candidate.lat, candidate.lng);
+      if (dist < minDist) {
+        minDist = dist;
+        matched = candidate;
+      }
+    }
+  }
+
+  const trafficSignal = matched
+    ? matched.congestionRatio * 100
+    : Math.max(0, Math.min(100, traffic.averageCongestionPct));
+
+  const reviewCount = Math.max(0, pulse.googleReviewCount ?? 0);
+  const reviewScore = Math.min(65, (Math.log10(reviewCount + 1) / Math.log10(2001)) * 65);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Bangkok",
+    weekday: "short",
+    hour: "numeric",
+    minute: "numeric",
+    hour12: false,
+  }).formatToParts(new Date());
+  const weekday = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+  const rawHour = Number(parts.find((p) => p.type === "hour")?.value ?? 12);
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  const hourDecimal = (Number.isFinite(rawHour) ? rawHour % 24 : 12) + (Number.isFinite(minute) ? minute : 0) / 60;
+  const isWeekend = weekday === "Fri" || weekday === "Sat" || weekday === "Sun";
+
+  let peakBoost = 5;
+  if (pulse.category === "market" && hourDecimal >= 17 && hourDecimal <= 22) {
+    peakBoost = 25;
+  } else if (pulse.category === "cafe" && hourDecimal >= 13 && hourDecimal <= 17) {
+    peakBoost = 22;
+  } else if (hourDecimal >= 17 && hourDecimal <= 21.5) {
+    peakBoost = 18;
+  } else if (hourDecimal >= 13 && hourDecimal < 17) {
+    peakBoost = 14;
+  } else if (hourDecimal >= 22 || hourDecimal < 7) {
+    peakBoost = 0;
+  }
+  if (isWeekend && hourDecimal >= 10 && hourDecimal <= 22) {
+    peakBoost += 10;
+  }
+  const popularitySignal = Math.max(0, Math.min(100, reviewScore + peakBoost));
+  const passSignal = Math.max(
+    0,
+    Math.min(100, (pulse.claimedPasses / Math.max(1, pulse.maxPasses)) * 100)
+  );
+
+  const score = Math.round(
+    Math.max(0, Math.min(100, trafficSignal * 0.5 + popularitySignal * 0.3 + passSignal * 0.2))
+  );
+  const level = classifyCrowdLevel(score);
+  return { score, level, labelTh: getCrowdLabelTh(level) };
 }
 
 function escapeHtml(text: string): string {
@@ -33,10 +151,12 @@ function escapeHtml(text: string): string {
 
 export default function ChiangMaiPmMap({
   environment,
+  traffic,
   pulses,
   osmPlaces = [],
 }: {
   environment: EnvironmentSnapshot;
+  traffic?: TrafficSnapshot;
   pulses: Pulse[];
   osmPlaces?: OsmPlace[];
 }) {
@@ -44,6 +164,7 @@ export default function ChiangMaiPmMap({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mapMode, setMapMode] = useState<MapLayerMode>("pm25");
   const [simulateHaze, setSimulateHaze] = useState(false);
 
   const effectivePm25 = simulateHaze ? 85.4 : environment.pm25;
@@ -57,6 +178,9 @@ export default function ChiangMaiPmMap({
         }
       : d
   );
+
+  const trafficDistricts: DistrictTraffic[] = traffic?.districts ?? [];
+  const avgCrowdLevel = classifyCrowdLevel(traffic?.averageCongestionPct ?? 0);
 
   // Initialize Leaflet Map once on mount so tiles stay loaded across 5s dashboard refreshes
   useEffect(() => {
@@ -90,35 +214,59 @@ export default function ChiangMaiPmMap({
     };
   }, []);
 
-  // Update District PM2.5 zones & Pulse markers without tearing down the map
+  // Update District PM2.5 or Crowd Density zones & Pulse markers without tearing down the map
   useEffect(() => {
     const group = layerGroupRef.current;
     if (!group) return;
     group.clearLayers();
 
-    for (const d of districts) {
-      const color = getAqiColor(d.pm25);
-      L.circle([d.lat, d.lng], {
-        radius: 950,
-        color,
-        weight: 1.5,
-        fillColor: color,
-        fillOpacity: simulateHaze ? 0.32 : Math.min(0.28, Math.max(0.1, d.pm25 / 150)),
-      })
-        .bindTooltip(`<strong>${escapeHtml(d.district)}</strong><br/>PM2.5: ${d.pm25} µg/m³`, {
-          direction: "top",
+    if (mapMode === "pm25") {
+      for (const d of districts) {
+        const color = getAqiColor(d.pm25);
+        L.circle([d.lat, d.lng], {
+          radius: 950,
+          color,
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: simulateHaze ? 0.32 : Math.min(0.28, Math.max(0.1, d.pm25 / 150)),
         })
-        .addTo(group);
+          .bindTooltip(`<strong>${escapeHtml(d.district)}</strong><br/>PM2.5: ${d.pm25} µg/m³`, {
+            direction: "top",
+          })
+          .addTo(group);
+      }
+    } else {
+      for (const d of trafficDistricts) {
+        const color = getCrowdColor(d.crowdLevel);
+        const label = getCrowdLabelTh(d.crowdLevel);
+        L.circle([d.lat, d.lng], {
+          radius: 950,
+          color,
+          weight: 1.75,
+          fillColor: color,
+          fillOpacity: Math.min(0.36, Math.max(0.14, d.crowdScore / 220)),
+        })
+          .bindTooltip(
+            `<strong>${escapeHtml(d.district)}</strong><br/>คาดการณ์: ${escapeHtml(label)} (${d.crowdScore}%) • ความเร็วรถ ${d.currentSpeed} km/h`,
+            { direction: "top" }
+          )
+          .addTo(group);
+      }
     }
 
     for (const p of pulses) {
       const pinColor = p.setting === "indoor" ? "#0d7a5f" : "#c84b31";
+      const crowd = computeClientCrowdForPulse(p, traffic);
+      const crowdBadgeHtml = crowd
+        ? `<div style="font-size:12px;font-weight:700;color:${getCrowdColor(crowd.level)};margin-bottom:4px">คาดการณ์: ${escapeHtml(crowd.labelTh)} (${crowd.score}%)</div>`
+        : "";
       const popupHtml = `
-        <div style="font-family:system-ui,sans-serif;min-width:190px;line-height:1.4">
+        <div style="font-family:system-ui,sans-serif;min-width:195px;line-height:1.45">
           <div style="font-weight:700;font-size:13px;margin-bottom:4px">${escapeHtml(p.title)}</div>
           <div style="font-size:12px;color:#464e5c;margin-bottom:4px">
             ${escapeHtml(p.district)} • ${p.setting === "indoor" ? "ในร่ม (Indoor)" : "กลางแจ้ง"} • ${p.startsAt}-${p.endsAt}
           </div>
+          ${crowdBadgeHtml}
           <div style="font-size:12px;font-weight:600;color:#0d7a5f;margin-bottom:6px">${escapeHtml(p.passPerk)}</div>
           ${p.googleMapsUrl ? `<a href="${escapeHtml(p.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>` : ""}
         </div>
@@ -152,14 +300,19 @@ export default function ChiangMaiPmMap({
         .bindPopup(popupHtml)
         .addTo(group);
     }
-  }, [environment, pulses, osmPlaces, simulateHaze]);
+  }, [environment, traffic, pulses, osmPlaces, simulateHaze, mapMode]);
 
-  // Animated PM2.5 Dust Particle Overlay Canvas
+  // Animated PM2.5 Dust Particle Overlay Canvas (active only in PM2.5 mode)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    if (mapMode !== "pm25") {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const prefersReducedMotion =
       typeof window !== "undefined" &&
@@ -224,37 +377,68 @@ export default function ChiangMaiPmMap({
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
-  }, [effectivePm25, simulateHaze]);
+  }, [effectivePm25, simulateHaze, mapMode]);
 
   return (
     <section className="sheet sheet-pad" style={{ display: "grid", gap: "0.9rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-            <WindIcon />
-            <span>Live Chiang Mai PM2.5 Map &amp; Dust Overlay</span>
+            {mapMode === "pm25" ? <WindIcon /> : <ActivityIcon />}
+            <span>
+              {mapMode === "pm25"
+                ? "Live Chiang Mai PM2.5 Map & Dust Overlay"
+                : "Live Chiang Mai Crowd Density & Traffic Layer"}
+            </span>
           </h2>
           <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.84rem" }}>
-            แผนที่ Open-Meteo PM2.5 รายย่านจริง + เอฟเฟกต์อนุภาคฝุ่นตามค่าความเข้มข้น และพิกัด Pulse ทั้ง {pulses.length} จุด
+            {mapMode === "pm25"
+              ? `แผนที่ Open-Meteo PM2.5 รายย่านจริง + เอฟเฟกต์อนุภาคฝุ่นตามค่าความเข้มข้น และพิกัด Pulse ทั้ง ${pulses.length} จุด`
+              : `ความหนาแน่นจราจรและคาดการณ์ความแออัดรายย่าน (Hybrid Traffic + Peak-Hour + Pass) ครอบคลุม ${trafficDistricts.length} ย่านในเชียงใหม่`}
           </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-          <span className={effectivePm25 > 37.5 ? "pill pill-amber mono" : "pill pill-jade mono"}>
-            PM2.5: {effectivePm25} µg/m³ ({effectivePm25 > 37.5 ? "Indoor Boost ON" : "อากาศดี"})
-          </span>
-          <button
-            type="button"
-            className={`btn btn-sm ${simulateHaze ? "btn-primary" : "btn-outline"}`}
-            onClick={() => setSimulateHaze((prev) => !prev)}
-          >
-            {simulateHaze ? "ปิดโหมดจำลองฝุ่นสูง" : "จำลองฝุ่นสูง (PM2.5 85 µg/m³)"}
-          </button>
+          <div role="group" aria-label="Map layer mode" style={{ display: "inline-flex", gap: "0.3rem" }}>
+            <button
+              type="button"
+              className={`chip ${mapMode === "pm25" ? "chip-ink-active" : ""}`}
+              onClick={() => setMapMode("pm25")}
+            >
+              โหมด PM2.5
+            </button>
+            <button
+              type="button"
+              className={`chip ${mapMode === "crowd" ? "chip-ink-active" : ""}`}
+              onClick={() => setMapMode("crowd")}
+            >
+              โหมดความหนาแน่น (โล่ง/คึกคัก/หนาแน่น)
+            </button>
+          </div>
+
+          {mapMode === "pm25" ? (
+            <>
+              <span className={effectivePm25 > 37.5 ? "pill pill-amber mono" : "pill pill-jade mono"}>
+                PM2.5: {effectivePm25} µg/m³ ({effectivePm25 > 37.5 ? "Indoor Boost ON" : "อากาศดี"})
+              </span>
+              <button
+                type="button"
+                className={`btn btn-sm ${simulateHaze ? "btn-primary" : "btn-outline"}`}
+                onClick={() => setSimulateHaze((prev) => !prev)}
+              >
+                {simulateHaze ? "ปิดโหมดจำลองฝุ่นสูง" : "จำลองฝุ่นสูง (PM2.5 85 µg/m³)"}
+              </button>
+            </>
+          ) : (
+            <span className={`pill ${getCrowdPillClass(avgCrowdLevel)} mono`}>
+              เฉลี่ยเชียงใหม่: {traffic?.averageCongestionPct ?? 0}% ({getCrowdLabelTh(avgCrowdLevel)})
+            </span>
+          )}
         </div>
       </div>
 
-      {/* District PM2.5 Chips */}
-      {districts.length > 0 && (
+      {/* District Chips */}
+      {mapMode === "pm25" && districts.length > 0 && (
         <div className="chip-row">
           {districts.map((d) => (
             <span
@@ -262,6 +446,19 @@ export default function ChiangMaiPmMap({
               className={`pill ${d.pm25 > 37.5 ? "pill-amber" : "pill-jade"} mono`}
             >
               {d.district}: {d.pm25} µg/m³
+            </span>
+          ))}
+        </div>
+      )}
+
+      {mapMode === "crowd" && trafficDistricts.length > 0 && (
+        <div className="chip-row">
+          {trafficDistricts.map((d) => (
+            <span
+              key={d.district}
+              className={`pill ${getCrowdPillClass(d.crowdLevel)} mono`}
+            >
+              {d.district}: {d.currentSpeed} km/h · {getCrowdLabelTh(d.crowdLevel)} ({d.crowdScore}%)
             </span>
           ))}
         </div>
@@ -277,9 +474,17 @@ export default function ChiangMaiPmMap({
           <span>● เขียว = Verified Pulse ในร่ม</span>
           <span>● ส้มอิฐ = Verified Pulse กลางแจ้ง</span>
           <span>● เทา = ร้านค้าจริงจาก OpenStreetMap ({osmPlaces.length} จุด)</span>
-          <span>◯ วงสี = PM2.5 รายย่าน (Open-Meteo)</span>
+          {mapMode === "pm25" ? (
+            <span>◯ วงสี = PM2.5 รายย่าน (Open-Meteo)</span>
+          ) : (
+            <>
+              <span style={{ color: "#0d7a5f", fontWeight: 600 }}>◯ โล่ง (&lt;35%)</span>
+              <span style={{ color: "#b45309", fontWeight: 600 }}>◯ คึกคัก (35–70%)</span>
+              <span style={{ color: "#c84b31", fontWeight: 600 }}>◯ หนาแน่น (&gt;70%)</span>
+            </>
+          )}
         </div>
-        <span>Source: {environment.source}</span>
+        <span>Source: {mapMode === "pm25" ? environment.source : traffic?.source ?? "Baseline Peak-Hour Model"}</span>
       </div>
     </section>
   );
