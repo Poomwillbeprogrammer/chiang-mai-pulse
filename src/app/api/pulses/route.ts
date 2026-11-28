@@ -30,6 +30,12 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
   }
+  if (session.role !== "host" && session.role !== "admin") {
+    return NextResponse.json(
+      { error: "เฉพาะร้านค้า (Host) หรือ Admin เท่านั้นที่สร้างพิกัดลับได้" },
+      { status: 403 }
+    );
+  }
 
   let body: Record<string, unknown>;
   try {

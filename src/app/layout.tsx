@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anuphan, JetBrains_Mono } from "next/font/google";
+import { FloatingLineCta } from "@/components/FloatingLineCta";
 import { TopNav } from "@/components/TopNav";
 import "./globals.css";
 
@@ -39,6 +40,7 @@ export default function RootLayout({
       <body>
         <TopNav />
         <main className="container">{children}</main>
+        <FloatingLineCta />
       </body>
     </html>
   );

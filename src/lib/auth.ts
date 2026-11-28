@@ -76,14 +76,85 @@ export const DEMO_ACCOUNTS: DemoAccountRecord[] = [
       hostId: "host-unverified-demo",
     },
   },
+  {
+    username: "explorer1",
+    password: "pass2026",
+    user: {
+      role: "explorer",
+      username: "explorer1",
+      displayName: "Ploy (นิมมาน)",
+    },
+  },
+  {
+    username: "explorer2",
+    password: "pass2026",
+    user: {
+      role: "explorer",
+      username: "explorer2",
+      displayName: "Ton (คูเมือง)",
+    },
+  },
+  {
+    username: "explorer3",
+    password: "pass2026",
+    user: {
+      role: "explorer",
+      username: "explorer3",
+      displayName: "Mint (ช้างม่อย)",
+    },
+  },
 ];
+
+const globalForExplorerAuth = globalThis as typeof globalThis & {
+  __cmpExplorerUsers?: Map<string, DemoAccountRecord>;
+};
+
+const registeredExplorers =
+  globalForExplorerAuth.__cmpExplorerUsers ?? new Map<string, DemoAccountRecord>();
+globalForExplorerAuth.__cmpExplorerUsers = registeredExplorers;
+
+export function registerExplorerAccount(
+  username: string,
+  password: string,
+  displayName?: string
+): { user: SessionUser } | { error: string; status: number } {
+  const normalizedUser = username.trim().toLowerCase();
+  if (!/^[a-z0-9_.-]{3,24}$/.test(normalizedUser)) {
+    return {
+      error: "ชื่อผู้ใช้ต้องเป็นภาษาอังกฤษหรือตัวเลข 3–24 ตัวอักษร (a-z, 0-9, _ . -)",
+      status: 400,
+    };
+  }
+  if (password.length < 4) {
+    return { error: "รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร", status: 400 };
+  }
+  if (
+    DEMO_ACCOUNTS.some((acc) => acc.username === normalizedUser) ||
+    registeredExplorers.has(normalizedUser)
+  ) {
+    return { error: "ชื่อผู้ใช้นี้ถูกใช้งานแล้ว", status: 409 };
+  }
+
+  const user: SessionUser = {
+    role: "explorer",
+    username: normalizedUser,
+    displayName: displayName?.trim() || normalizedUser,
+  };
+  registeredExplorers.set(normalizedUser, {
+    username: normalizedUser,
+    password,
+    user,
+  });
+  return { user };
+}
 
 export function authenticateCredentials(username: string, password: string): SessionUser | null {
   const normalizedUser = username.trim().toLowerCase();
-  const match = DEMO_ACCOUNTS.find(
-    (acc) => acc.username === normalizedUser && acc.password === password
-  );
-  return match ? { ...match.user } : null;
+  const match =
+    DEMO_ACCOUNTS.find((acc) => acc.username === normalizedUser && acc.password === password) ??
+    registeredExplorers.get(normalizedUser);
+  if (!match || match.password !== password) return null;
+  return { ...match.user };
 }
 
 function getAuthSecret(): string {
@@ -174,7 +245,7 @@ export async function verifySessionToken(token: string | null | undefined): Prom
     const decoded = JSON.parse(new TextDecoder().decode(payloadBytes)) as Partial<SessionPayload>;
 
     if (
-      (decoded.role !== "host" && decoded.role !== "admin") ||
+      (decoded.role !== "explorer" && decoded.role !== "host" && decoded.role !== "admin") ||
       typeof decoded.username !== "string" ||
       typeof decoded.displayName !== "string" ||
       typeof decoded.exp !== "number" ||

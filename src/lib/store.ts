@@ -321,16 +321,61 @@ export async function createPulse(input: CreatePulseInput): Promise<Pulse> {
   return pulse;
 }
 
+export async function findActiveOrRedeemedPass(
+  pulseId: string,
+  explorerHash: string
+): Promise<{ status: "redeemed"; pass: Pass } | { status: "active"; pass: Pass } | null> {
+  const passes = await listPasses();
+  const matching = passes.filter(
+    (p) => p.pulseId === pulseId && p.explorerHash === explorerHash
+  );
+  if (matching.length === 0) return null;
+
+  const redeemed = matching.find((p) => Boolean(p.redeemedAt));
+  if (redeemed) {
+    return { status: "redeemed", pass: redeemed };
+  }
+
+  const nowMs = Date.now();
+  const active = matching.find((p) => {
+    const expMs = Date.parse(p.expiresAt);
+    return Number.isFinite(expMs) && expMs > nowMs;
+  });
+  if (active) {
+    return { status: "active", pass: active };
+  }
+
+  return null;
+}
+
 export async function issuePass(
   pulseId: string,
   explorerHash: string,
   ttlHours = 4
-): Promise<{ pass: Pass; pulse: Pulse } | { error: string; status: number }> {
+): Promise<
+  { pass: Pass; pulse: Pulse; alreadyClaimed?: boolean } | { error: string; status: number }
+> {
   const store = getMemoryStore();
   const pulse = await getPulseById(pulseId);
   if (!pulse) {
     return { error: "ไม่พบ Pulse ที่เลือก", status: 404 };
   }
+
+  const existing = await findActiveOrRedeemedPass(pulseId, explorerHash);
+  if (existing?.status === "redeemed") {
+    return {
+      error: "บัญชีนี้ใช้สิทธิ์ Pass ของพิกัดลับนี้ไปแล้ว (จำกัด 1 สิทธิ์ต่อบัญชี)",
+      status: 409,
+    };
+  }
+  if (existing?.status === "active") {
+    return {
+      pass: existing.pass,
+      pulse,
+      alreadyClaimed: true,
+    };
+  }
+
   if (pulse.claimedPasses >= pulse.maxPasses) {
     return { error: "สิทธิ์ Pass ของกิจกรรมนี้ถูกจองครบแล้ว", status: 409 };
   }

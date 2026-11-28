@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRightIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
+import { ArrowRightIcon, ShieldCheckIcon, StoreIcon, TicketIcon } from "@/components/Icons";
 import { SessionUser } from "@/types/domain";
 
 interface QuickFillOption {
@@ -15,14 +15,41 @@ interface QuickFillOption {
   description: string;
 }
 
-const QUICK_FILL_ACCOUNTS: QuickFillOption[] = [
+const EXPLORER_TEST_ACCOUNTS: QuickFillOption[] = [
+  {
+    label: "Ploy (นิมมาน)",
+    roleTag: "Explorer 1",
+    pillClass: "pill-jade",
+    username: "explorer1",
+    password: "pass2026",
+    description: "บัญชีนักท่องเที่ยวทดสอบ #1 — กดรับ Pass ได้ทันที (1 สิทธิ์/พิกัดลับ)",
+  },
+  {
+    label: "Ton (คูเมือง)",
+    roleTag: "Explorer 2",
+    pillClass: "pill-jade",
+    username: "explorer2",
+    password: "pass2026",
+    description: "บัญชีนักท่องเที่ยวทดสอบ #2 — ใช้ทดสอบแยกสิทธิ์คนละบัญชีไม่ชนกัน",
+  },
+  {
+    label: "Mint (ช้างม่อย)",
+    roleTag: "Explorer 3",
+    pillClass: "pill-jade",
+    username: "explorer3",
+    password: "pass2026",
+    description: "บัญชีนักท่องเที่ยวทดสอบ #3 — ทดสอบ Rate Limit 5 Pass/ชั่วโมง",
+  },
+];
+
+const STAFF_TEST_ACCOUNTS: QuickFillOption[] = [
   {
     label: "Chiang Mai City Admin",
     roleTag: "Admin",
     pillClass: "pill-terracotta",
     username: "admin",
     password: "admin2026",
-    description: "ดู PDPA Audit Log, อนุมัติ Verified Host และสร้างพิกัดลับแทนทุก Host",
+    description: "ดู Cost Meter, PDPA Audit Log, อนุมัติ Verified Host และสร้างพิกัดลับแทนทุก Host",
   },
   {
     label: "Nimman Soi 9 Slow Bar",
@@ -30,7 +57,7 @@ const QUICK_FILL_ACCOUNTS: QuickFillOption[] = [
     pillClass: "pill-jade",
     username: "nimman",
     password: "host2026",
-    description: "Host ที่รับรองแล้ว (แพ็กเกจ Free) — ทดสอบ Quota Gate 402 และอัปเกรด Pro",
+    description: "Host ที่รับรองแล้ว (แพ็กเกจ Free) — ทดสอบ Quota Gate 402 และอัปเกรด Pro/City Partner",
   },
   {
     label: "Unverified Pop-up Account",
@@ -47,12 +74,15 @@ function LoginContent() {
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next");
 
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function handleQuickFill(acc: QuickFillOption) {
+    setMode("login");
     setUsername(acc.username);
     setPassword(acc.password);
     setError(null);
@@ -67,7 +97,12 @@ function LoginContent() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          mode,
+          username,
+          password,
+          ...(mode === "register" && displayName ? { displayName } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -84,7 +119,12 @@ function LoginContent() {
           : null;
 
       const destination =
-        safeNext ?? (user.role === "admin" ? "/dashboard" : "/host");
+        safeNext ??
+        (user.role === "admin"
+          ? "/dashboard"
+          : user.role === "host"
+            ? "/host"
+            : "/");
 
       router.push(destination);
       router.refresh();
@@ -96,16 +136,56 @@ function LoginContent() {
   }
 
   return (
-    <div style={{ maxWidth: "560px", margin: "1rem auto", display: "grid", gap: "1.25rem" }}>
+    <div style={{ maxWidth: "600px", margin: "1rem auto", display: "grid", gap: "1.25rem" }}>
       <section style={{ borderBottom: "1px solid var(--rule)", paddingBottom: "0.95rem" }}>
-        <h1 className="page-title">เข้าสู่ระบบ Host / Admin</h1>
+        <h1 className="page-title">เข้าสู่ระบบ Painaidee_CNX</h1>
         <p className="lead" style={{ marginTop: "0.35rem" }}>
-          นักท่องเที่ยว (Explorer) ใช้งานหน้าค้นหาและแผนที่ PM2.5 ได้ทันทีโดยไม่ต้องล็อกอิน — ส่วนนี้สำหรับ Host และ Chiang Mai City Admin เท่านั้น
+          นักท่องเที่ยว (Explorer) สำรวจและค้นหาพิกัดลับได้ฟรีทันที — เข้าสู่ระบบเมื่อต้องการกดรับ Pass (ป้องกันการปั๊มสิทธิ์) หรือจัดการร้านค้าสำหรับ Host / Admin
         </p>
       </section>
 
       <section className="sheet sheet-pad">
+        <div style={{ display: "flex", gap: "0.45rem", marginBottom: "0.9rem" }}>
+          <button
+            type="button"
+            className={`chip ${mode === "login" ? "chip-ink-active" : ""}`}
+            onClick={() => {
+              setMode("login");
+              setError(null);
+            }}
+          >
+            เข้าสู่ระบบ
+          </button>
+          <button
+            type="button"
+            className={`chip ${mode === "register" ? "chip-ink-active" : ""}`}
+            onClick={() => {
+              setMode("register");
+              setUsername("");
+              setPassword("");
+              setError(null);
+            }}
+          >
+            สมัครบัญชี Explorer ใหม่
+          </button>
+        </div>
+
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "0.9rem" }}>
+          {mode === "register" && (
+            <div>
+              <label className="field-label" htmlFor="login-display-name">
+                ชื่อแสดงผล (Display Name)
+              </label>
+              <input
+                id="login-display-name"
+                className="input"
+                placeholder="เช่น น้องมายด์ เชียงใหม่"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </div>
+          )}
+
           <div>
             <label className="field-label" htmlFor="login-username">
               ชื่อผู้ใช้ (Username)
@@ -114,7 +194,7 @@ function LoginContent() {
               id="login-username"
               className="input mono"
               autoComplete="username"
-              placeholder="admin / nimman / demo"
+              placeholder="explorer1 / admin / nimman / demo"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
@@ -146,32 +226,86 @@ function LoginContent() {
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.2rem" }}>
             <Link href="/" className="btn btn-outline">
-              กลับหน้า Explorer
+              กลับหน้าสำรวจพิกัดลับ
             </Link>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              <span>{loading ? "กำลังตรวจสอบสิทธิ์..." : "เข้าสู่ระบบ"}</span>
+              <span>
+                {loading
+                  ? "กำลังตรวจสอบสิทธิ์..."
+                  : mode === "register"
+                    ? "สมัครบัญชี Explorer"
+                    : "เข้าสู่ระบบ"}
+              </span>
               <ArrowRightIcon />
             </button>
           </div>
         </form>
       </section>
 
+      {/* Explorer Test Accounts (3 Users) */}
+      <section className="ledger">
+        <div style={{ padding: "0.85rem 1.15rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+          <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "1rem" }}>
+            <TicketIcon />
+            <span>บัญชีทดสอบนักท่องเที่ยว (Explorer · 3 User)</span>
+          </h2>
+          <span className="mono muted" style={{ fontSize: "0.76rem" }}>1 Pass / พิกัดลับ</span>
+        </div>
+
+        <div style={{ display: "grid" }}>
+          {EXPLORER_TEST_ACCOUNTS.map((acc, idx) => (
+            <div
+              key={acc.username}
+              style={{
+                padding: "0.85rem 1.15rem",
+                borderBottom: idx < EXPLORER_TEST_ACCOUNTS.length - 1 ? "1px solid var(--rule)" : "none",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.85rem",
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "grid", gap: "0.25rem", flex: "1 1 260px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                  <strong style={{ fontSize: "0.9rem" }}>{acc.label}</strong>
+                  <span className={`pill ${acc.pillClass}`}>{acc.roleTag}</span>
+                </div>
+                <div className="muted" style={{ fontSize: "0.8rem" }}>{acc.description}</div>
+                <div className="mono muted" style={{ fontSize: "0.76rem" }}>
+                  {acc.username} / {acc.password}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => handleQuickFill(acc)}
+              >
+                กรอกบัญชีนี้
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Host & Admin Test Accounts */}
       <section className="ledger">
         <div style={{ padding: "0.85rem 1.15rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "1rem" }}>
             <ShieldCheckIcon />
-            <span>บัญชีทดสอบแบบคลิกเดียว (Quick-Fill Demo)</span>
+            <span>บัญชีทดสอบร้านค้าและแอดมิน (Host / Admin)</span>
           </h2>
           <span className="mono muted" style={{ fontSize: "0.76rem" }}>HMAC-SHA256 HttpOnly Cookie</span>
         </div>
 
         <div style={{ display: "grid" }}>
-          {QUICK_FILL_ACCOUNTS.map((acc, idx) => (
+          {STAFF_TEST_ACCOUNTS.map((acc, idx) => (
             <div
               key={acc.username}
               style={{
                 padding: "0.85rem 1.15rem",
-                borderBottom: idx < QUICK_FILL_ACCOUNTS.length - 1 ? "1px solid var(--rule)" : "none",
+                borderBottom: idx < STAFF_TEST_ACCOUNTS.length - 1 ? "1px solid var(--rule)" : "none",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",

@@ -23,10 +23,10 @@ Unlike generic map or review apps that require downloads, track user GPS history
 ## Operating Context
 
 - **Four core web routes**:
-  - `/` — **สำรวจพิกัดลับ** (`Explorer`, zero login): rotating **Hero Spotlight** carousel for verified `City Partner` (30d) & `Pro` (7d) Hosts with PM2.5 Snapshot & 1-click Pass claim, `Quick-Vibe` Thai natural-language search & filter dropdown (`เลี่ยงคนเยอะ (โล่ง)` + 4-group filters), District & Auto-Trip toolbar, and interactive Demo Pass claim.
+  - `/` — **สำรวจพิกัดลับ** (`Explorer`, zero-login discovery): rotating **Hero Spotlight** carousel for verified `City Partner` (30d) & `Pro` (7d) Hosts with PM2.5 Snapshot & Pass claim (prompts quick Explorer sign-in on Pass claim to prevent pumping; 1 Pass per Pulse per account), `Quick-Vibe` Thai natural-language search & filter dropdown (`เลี่ยงคนเยอะ (โล่ง)` + 4-group filters), District & Auto-Trip toolbar, and floating bottom-left LINE OA CTA (`แชทหาพิกัดลับผ่าน LINE OA`).
   - `/host` — **พอร์ทัลร้านค้า** (`Host` / `Admin`, signed Cookie Auth): venue check-in (12-char Pass verification & redemption), Verified Host พิกัดลับ (`Pulse`) publishing with Anti-Scam, Geo-Fence, and Subscription quota (`402`) gating, plus Subscription tier management (`Free` 0d / `Pro` 7d / `City Partner` 30d Hero Spotlight) with remaining Spotlight days indicator.
   - `/dashboard` — **แดชบอร์ดเรียลไทม์** (`Live Dashboard`): auto-refreshing (5s) Smart City metrics with role-scoped KPIs (**Public**: `activePulses` count + PM2.5 Snapshot + public Leaflet PM2.5 & Crowd Density Map; **Host**: own shop's open/claimed/redeemed Pass metrics + full-width per-Pulse Pass summary; **Admin**: full city-wide Pass, Footfall, `scamsBlocked`, Cost Meter `0–14.5 THB/mo`, PDPA Zero-GPS Audit Log `GPS Rows Stored: 0`, and Host Verification Queue).
-  - `/login` — HMAC-SHA256 signed `HttpOnly` Cookie Auth (`painaidee_session`) for Hosts and Admins.
+  - `/login` — HMAC-SHA256 signed `HttpOnly` Cookie Auth (`painaidee_session`) with 3 Explorer test accounts (`explorer1`–`explorer3`), Explorer quick-signup, and Host / Admin demo accounts.
 - **Primary mobile entry**: LINE Official Account webhook (`/api/line/webhook`) using free Reply API and Flex Messages.
 
 ## Capabilities and Constraints

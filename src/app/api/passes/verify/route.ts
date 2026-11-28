@@ -1,8 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/auth";
 import { verifyPassSignature } from "@/lib/security";
 import { getPassBySignature, getPulseById, redeemPass } from "@/lib/store";
 
 export async function POST(req: NextRequest) {
+  const session = await getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json(
+      { valid: false, reason: "กรุณาเข้าสู่ระบบ Host หรือ Admin ก่อนตรวจรับสิทธิ์ Pass" },
+      { status: 401 }
+    );
+  }
+  if (session.role !== "host" && session.role !== "admin") {
+    return NextResponse.json(
+      { valid: false, reason: "เฉพาะร้านค้า (Host) หรือ Admin เท่านั้นที่ตรวจเช็กอิน Pass ได้" },
+      { status: 403 }
+    );
+  }
+
   let body: { passCode?: string };
   try {
     body = await req.json();

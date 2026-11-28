@@ -5,7 +5,7 @@ export type SubscriptionPlan = "free" | "pro" | "city_partner";
 export type CrowdLevel = "low" | "moderate" | "high";
 
 export interface SessionUser {
-  role: "host" | "admin";
+  role: "explorer" | "host" | "admin";
   username: string;
   displayName: string;
   hostId?: string;

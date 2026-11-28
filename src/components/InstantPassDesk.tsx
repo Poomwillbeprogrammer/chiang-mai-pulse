@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExplorerAuthModal } from "@/components/ExplorerAuthModal";
 import { ArrowRightIcon, CopyIcon, ShuffleIcon, TicketIcon } from "@/components/Icons";
 import { Pulse } from "@/types/domain";
 
@@ -10,6 +11,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
   const [selectedId, setSelectedId] = useState(available[0]?.id ?? "");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [issued, setIssued] = useState<{
     signature: string;
     pulseTitle: string;
@@ -41,10 +43,13 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pulseId: selectedPulse.id,
-          explorerId: `desk-demo-${Date.now()}`,
         }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        setAuthModalOpen(true);
+        return;
+      }
       if (!res.ok) {
         setError(data.error ?? "ไม่สามารถออก Pass ได้");
       } else {
@@ -158,6 +163,16 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
 
         {error && <div className="notice notice-crimson">{error}</div>}
       </div>
+
+      <ExplorerAuthModal
+        open={authModalOpen}
+        pulseTitle={selectedPulse?.title}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          void handleClaim();
+        }}
+      />
     </aside>
   );
 }

@@ -47,6 +47,9 @@ export async function POST(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "กรุณาเข้าสู่ระบบ Host ก่อนส่งคำขอรับรอง" }, { status: 401 });
   }
+  if (session.role !== "host" && session.role !== "admin") {
+    return NextResponse.json({ error: "เฉพาะ Host หรือ Admin เท่านั้น" }, { status: 403 });
+  }
 
   let body: Record<string, unknown>;
   try {

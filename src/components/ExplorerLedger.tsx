@@ -14,6 +14,7 @@ import {
   TicketIcon,
   WindIcon,
 } from "@/components/Icons";
+import { ExplorerAuthModal } from "@/components/ExplorerAuthModal";
 import { InstantPassDesk } from "@/components/InstantPassDesk";
 import {
   CrowdLevel,
@@ -248,6 +249,7 @@ export function ExplorerLedger({
   const [openReviews, setOpenReviews] = useState<Record<string, boolean>>({});
   const [activeSlide, setActiveSlide] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
+  const [pendingClaimPulseId, setPendingClaimPulseId] = useState<string | null>(null);
   const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -474,9 +476,13 @@ export function ExplorerLedger({
       const res = await fetch("/api/passes/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pulseId, explorerId: `web-${Date.now()}` }),
+        body: JSON.stringify({ pulseId }),
       });
       const data = await res.json();
+      if (res.status === 401) {
+        setPendingClaimPulseId(pulseId);
+        return;
+      }
       if (!res.ok) {
         setCardErrors((prev) => ({ ...prev, [pulseId]: data.error ?? "ออก Pass ไม่สำเร็จ" }));
       } else {
@@ -1046,6 +1052,19 @@ export function ExplorerLedger({
           </div>
         )}
       </section>
+
+      <ExplorerAuthModal
+        open={pendingClaimPulseId !== null}
+        pulseTitle={pulses.find((p) => p.id === pendingClaimPulseId)?.title}
+        onClose={() => setPendingClaimPulseId(null)}
+        onSuccess={() => {
+          const targetId = pendingClaimPulseId;
+          setPendingClaimPulseId(null);
+          if (targetId) {
+            void claimPassFor(targetId);
+          }
+        }}
+      />
     </div>
   );
 }

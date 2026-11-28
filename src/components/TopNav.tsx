@@ -83,21 +83,36 @@ export function TopNav() {
 
           {user ? (
             <>
-              <Link
-                href="/host"
-                className={`nav-link ${pathname === "/host" ? "nav-link-active" : ""}`}
-                aria-current={pathname === "/host" ? "page" : undefined}
-              >
-                <StoreIcon width={15} height={15} />
-                <span>พอร์ทัลร้านค้า</span>
-              </Link>
+              {(user.role === "host" || user.role === "admin") && (
+                <Link
+                  href="/host"
+                  className={`nav-link ${pathname === "/host" ? "nav-link-active" : ""}`}
+                  aria-current={pathname === "/host" ? "page" : undefined}
+                >
+                  <StoreIcon width={15} height={15} />
+                  <span>พอร์ทัลร้านค้า</span>
+                </Link>
+              )}
 
               <span
-                className={`pill ${user.role === "admin" ? "pill-terracotta" : "pill-jade"}`}
+                className={`pill ${
+                  user.role === "admin"
+                    ? "pill-terracotta"
+                    : user.role === "host"
+                      ? "pill-jade"
+                      : ""
+                }`}
                 style={{ marginLeft: "0.25rem" }}
               >
                 <ShieldCheckIcon width={13} height={13} />
-                <span>{user.role === "admin" ? "Admin" : "Host"}: {user.username}</span>
+                <span>
+                  {user.role === "admin"
+                    ? "Admin"
+                    : user.role === "host"
+                      ? "Host"
+                      : "Explorer"}
+                  : {user.username}
+                </span>
               </span>
 
               <button
@@ -117,7 +132,7 @@ export function TopNav() {
               aria-current={pathname === "/login" ? "page" : undefined}
             >
               <StoreIcon width={15} height={15} />
-              <span>เข้าสู่ระบบ Host/Admin</span>
+              <span>เข้าสู่ระบบ</span>
             </Link>
           )}
         </nav>
