@@ -35,9 +35,12 @@ export async function GET() {
       return NextResponse.json({
         supabaseConfigured: true,
         supabaseOk: false,
+        hostname: (() => { try { return new URL(url).hostname; } catch { return "invalid-url"; } })(),
         keyPrefix: key.slice(0, 14),
-        error: error.message,
+        error: error.message || JSON.stringify(error),
         code: error.code,
+        details: error.details,
+        hint: error.hint,
       });
     }
 
