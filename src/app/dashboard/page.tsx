@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightIcon, RefreshIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
+import { ArrowRightIcon, RefreshIcon, ShieldCheckIcon, StoreIcon, WindIcon } from "@/components/Icons";
 import type { OsmPlace } from "@/lib/osm-places";
 import { DashboardMetrics, Host, Pulse } from "@/types/domain";
 
@@ -123,10 +123,10 @@ export default function DashboardPage() {
     return <div className="notice notice-crimson">ไม่สามารถโหลดข้อมูล Dashboard ได้</div>;
   }
 
-  const budgetPct = Math.min(
-    100,
-    Math.round((metrics.costMeter.estimatedMonthlyCostThb / metrics.costMeter.monthlyBudgetThb) * 100)
-  );
+  const costMeter = metrics.costMeter;
+  const budgetPct = costMeter
+    ? Math.min(100, Math.round((costMeter.estimatedMonthlyCostThb / costMeter.monthlyBudgetThb) * 100))
+    : 0;
 
   const isAdmin = metrics.viewerRole === "admin";
   const isHost = metrics.viewerRole === "host" && Boolean(metrics.hostMetrics);
@@ -152,10 +152,10 @@ export default function DashboardPage() {
           <h1 className="page-title">Painaidee_CNX แดชบอร์ดเรียลไทม์</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
             {isAdmin
-              ? "ภาพรวมทั้งเมืองเชียงใหม่ ยอดเช็กอินจริง ความปลอดภัย PDPA และคิวรับรองร้านค้า"
+              ? "ภาพรวมทั้งเมืองเชียงใหม่ ยอดเช็กอินจริง ต้นทุนระบบ ความปลอดภัย PDPA และคิวรับรองร้านค้า"
               : isHost && hostMetrics
                 ? `ภาพรวมพิกัดลับและยอด Pass ของร้าน ${hostMetrics.hostName}`
-                : "ภาพรวมพิกัดลับในเชียงใหม่ สภาพอากาศ PM2.5 และความคุ้มค่าแบบเรียลไทม์"}
+                : "ภาพรวมพิกัดลับในเชียงใหม่และสภาพอากาศ PM2.5 แบบเรียลไทม์"}
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -257,14 +257,16 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
               <span className="muted" style={{ fontSize: "0.84rem" }}>
-                สถิติ Pass ของร้านค้า ยอดเช็กอินจริง และการสกัดสแปมสงวนไว้สำหรับ Host และ Admin
+                สภาพอากาศเชียงใหม่ล่าสุด
               </span>
-              <Link href="/login?next=/dashboard" className="btn btn-outline btn-sm">
-                <span>เข้าสู่ระบบ Host / Admin</span>
-                <ArrowRightIcon />
-              </Link>
+              <span className={`pill mono ${metrics.environment.recommendIndoor ? "pill-amber" : "pill-jade"}`}>
+                <WindIcon width={13} height={13} />
+                <span>{metrics.environment.pm25} µg/m³</span>
+                <span>·</span>
+                <span>{metrics.environment.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}</span>
+              </span>
             </div>
           </div>
         </section>
@@ -278,53 +280,53 @@ export default function DashboardPage() {
         osmPlaces={osmPlaces}
       />
 
-      {/* Bottom 2-Column Row: Cost Meter & Role-specific Operations Panel */}
-      <div className="split-2">
-        <section className="sheet sheet-pad">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-            <h2 className="section-title">ต้นทุนระบบรายเดือน</h2>
-            <span className="pill pill-jade mono">
-              {metrics.costMeter.costPerExplorerThb} THB / คน
-            </span>
-          </div>
+      {/* Admin-only Bottom 2-Column Row: Cost Meter & PDPA Audit Log */}
+      {isAdmin && costMeter && pdpaAudit && (
+        <div className="split-2">
+          <section className="sheet sheet-pad">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+              <h2 className="section-title">ต้นทุนระบบรายเดือน</h2>
+              <span className="pill pill-jade mono">
+                {costMeter.costPerExplorerThb} THB / คน
+              </span>
+            </div>
 
-          <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", margin: "0.8rem 0 0.55rem" }}>
-            <span className="mono" style={{ fontSize: "2.1rem", fontWeight: 700 }}>
-              {metrics.costMeter.estimatedMonthlyCostThb}
-            </span>
-            <span className="mono muted" style={{ fontSize: "0.9rem" }}>
-              / {metrics.costMeter.monthlyBudgetThb} THB/เดือน ({metrics.costMeter.explorerCount} Explorers)
-            </span>
-          </div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", margin: "0.8rem 0 0.55rem" }}>
+              <span className="mono" style={{ fontSize: "2.1rem", fontWeight: 700 }}>
+                {costMeter.estimatedMonthlyCostThb}
+              </span>
+              <span className="mono muted" style={{ fontSize: "0.9rem" }}>
+                / {costMeter.monthlyBudgetThb} THB/เดือน ({costMeter.explorerCount} Explorers)
+              </span>
+            </div>
 
-          <div className="meter-track" role="progressbar" aria-valuenow={budgetPct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="meter-fill" style={{ transform: `scaleX(${budgetPct / 100})` }} />
-          </div>
+            <div className="meter-track" role="progressbar" aria-valuenow={budgetPct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="meter-fill" style={{ transform: `scaleX(${budgetPct / 100})` }} />
+            </div>
 
-          <details style={{ marginTop: "0.85rem" }}>
-            <summary className="muted" style={{ cursor: "pointer", fontSize: "0.82rem", fontWeight: 600 }}>
-              ดูรายละเอียดต้นทุนแยกตามบริการ
-            </summary>
-            <table className="data-table" style={{ marginTop: "0.55rem" }}>
-              <tbody>
-                <tr>
-                  <td style={{ paddingLeft: 0 }}>LINE Reply API</td>
-                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.lineReplyApiThb} THB</td>
-                </tr>
-                <tr>
-                  <td style={{ paddingLeft: 0 }}>Vercel + Supabase (Free Tier)</td>
-                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.vercelAndSupabaseThb} THB</td>
-                </tr>
-                <tr>
-                  <td style={{ paddingLeft: 0 }}>AI Ranking + Open-Meteo + Traffic</td>
-                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.geminiFlashLiteThb} THB</td>
-                </tr>
-              </tbody>
-            </table>
-          </details>
-        </section>
+            <details style={{ marginTop: "0.85rem" }}>
+              <summary className="muted" style={{ cursor: "pointer", fontSize: "0.82rem", fontWeight: 600 }}>
+                ดูรายละเอียดต้นทุนแยกตามบริการ
+              </summary>
+              <table className="data-table" style={{ marginTop: "0.55rem" }}>
+                <tbody>
+                  <tr>
+                    <td style={{ paddingLeft: 0 }}>LINE Reply API</td>
+                    <td className="num-col" style={{ paddingRight: 0 }}>{costMeter.breakdown.lineReplyApiThb} THB</td>
+                  </tr>
+                  <tr>
+                    <td style={{ paddingLeft: 0 }}>Vercel + Supabase (Free Tier)</td>
+                    <td className="num-col" style={{ paddingRight: 0 }}>{costMeter.breakdown.vercelAndSupabaseThb} THB</td>
+                  </tr>
+                  <tr>
+                    <td style={{ paddingLeft: 0 }}>AI Ranking + Open-Meteo + Traffic</td>
+                    <td className="num-col" style={{ paddingRight: 0 }}>{costMeter.breakdown.geminiFlashLiteThb} THB</td>
+                  </tr>
+                </tbody>
+              </table>
+            </details>
+          </section>
 
-        {isAdmin && pdpaAudit ? (
           <section className="ledger">
             <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
               <div>
@@ -369,86 +371,68 @@ export default function DashboardPage() {
               </table>
             </div>
           </section>
-        ) : isHost && hostMetrics ? (
-          <section className="ledger">
-            <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
-              <div>
-                <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                  <StoreIcon />
-                  <span>สรุป Pass รายพิกัดลับของคุณ ({hostMetrics.pulses.length})</span>
-                </h2>
-                <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
-                  ติดตามโควตาที่เปิดรับ ยอดขอรับ และเช็กอินจริงหน้าร้านเฉพาะบัญชีของคุณ
-                </div>
-              </div>
+        </div>
+      )}
 
-              <Link href="/host" className="btn btn-primary btn-sm">
-                <span>จัดการร้าน &amp; เช็กอิน Pass</span>
-                <ArrowRightIcon />
-              </Link>
-            </div>
-
-            {hostMetrics.pulses.length === 0 ? (
-              <div style={{ padding: "1.25rem", display: "grid", gap: "0.65rem" }}>
-                <div className="muted" style={{ fontSize: "0.88rem" }}>
-                  ร้านของคุณยังไม่มีพิกัดลับที่เปิดรับอยู่ — ไปที่พอร์ทัลร้านค้าเพื่อสร้างพิกัดลับหรือส่งคำขอรับรอง Host
-                </div>
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>พิกัดลับ</th>
-                      <th className="num-col">เปิดรับ</th>
-                      <th className="num-col">ขอรับแล้ว</th>
-                      <th className="num-col">ใช้ไปแล้ว</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {hostMetrics.pulses.map((p) => (
-                      <tr key={p.pulseId}>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{p.title}</div>
-                          <div className="muted" style={{ fontSize: "0.75rem" }}>
-                            {p.district} · เหลือ {p.remainingPasses} สิทธิ์
-                          </div>
-                        </td>
-                        <td className="num-col">{p.maxPasses}</td>
-                        <td className="num-col">{p.claimedPasses}</td>
-                        <td className="num-col" style={{ color: "var(--jade)", fontWeight: 700 }}>
-                          {p.redeemedPasses}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1rem" }}>
-            <div style={{ display: "grid", gap: "0.5rem" }}>
-              <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                <ShieldCheckIcon />
-                <span>เข้าสู่ระบบสำหรับร้านค้าและ Admin</span>
-              </h2>
-              <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-                • <strong>ร้านค้า (Host)</strong>: ดูจำนวน Pass ที่เปิดรับและ Pass ที่ใช้ไปแล้วของร้านคุณ
-                <br />
-                • <strong>Admin</strong>: ดูยอด Pass ทั้งเมือง สถิติสกัดสแปม บันทึก PDPA และคิวรับรองร้านค้า
-              </p>
-            </div>
-
+      {/* Host-only Full-Width Per-Pulse Pass Summary */}
+      {isHost && hostMetrics && (
+        <section className="ledger">
+          <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
             <div>
-              <Link href="/login?next=/dashboard" className="btn btn-primary">
-                <span>เข้าสู่ระบบ Host / Admin</span>
-                <ArrowRightIcon />
-              </Link>
+              <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                <StoreIcon />
+                <span>สรุป Pass รายพิกัดลับของคุณ ({hostMetrics.pulses.length})</span>
+              </h2>
+              <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
+                ติดตามโควตาที่เปิดรับ ยอดขอรับ และเช็กอินจริงหน้าร้านเฉพาะบัญชีของคุณ
+              </div>
             </div>
-          </section>
-        )}
-      </div>
+
+            <Link href="/host" className="btn btn-primary btn-sm">
+              <span>จัดการร้าน &amp; เช็กอิน Pass</span>
+              <ArrowRightIcon />
+            </Link>
+          </div>
+
+          {hostMetrics.pulses.length === 0 ? (
+            <div style={{ padding: "1.25rem", display: "grid", gap: "0.65rem" }}>
+              <div className="muted" style={{ fontSize: "0.88rem" }}>
+                ร้านของคุณยังไม่มีพิกัดลับที่เปิดรับอยู่ — ไปที่พอร์ทัลร้านค้าเพื่อสร้างพิกัดลับหรือส่งคำขอรับรอง Host
+              </div>
+            </div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>พิกัดลับ</th>
+                    <th className="num-col">เปิดรับ</th>
+                    <th className="num-col">ขอรับแล้ว</th>
+                    <th className="num-col">ใช้ไปแล้ว</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {hostMetrics.pulses.map((p) => (
+                    <tr key={p.pulseId}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{p.title}</div>
+                        <div className="muted" style={{ fontSize: "0.75rem" }}>
+                          {p.district} · เหลือ {p.remainingPasses} สิทธิ์
+                        </div>
+                      </td>
+                      <td className="num-col">{p.maxPasses}</td>
+                      <td className="num-col">{p.claimedPasses}</td>
+                      <td className="num-col" style={{ color: "var(--jade)", fontWeight: 700 }}>
+                        {p.redeemedPasses}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Admin-only Host Verification Queue */}
       {isAdmin && (

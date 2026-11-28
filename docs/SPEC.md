@@ -284,11 +284,11 @@ Protected by `painaidee_session` (`host` or `admin` via `/login`):
 ### 8.2 แดชบอร์ดเรียลไทม์ (`/dashboard`)
 Auto-refreshes every 5 seconds from role-filtered `GET /api/dashboard/metrics` (enforced server-side via `painaidee_session`):
 1. **Role-Scoped KPI Strip**:
-   - **Public (unauthenticated)**: Shows only `activePulses` (พิกัดลับที่เปิดรับอยู่) + login prompt. (`passesClaimed`, `passesRedeemed`, `scamsBlocked`, and `pdpaAudit` are omitted from both API payload and UI.)
-   - **Host (`host` session)**: Shows strictly that Host's `activePulses`, total open Pass quota (`totalPassesOpen` / remaining), and Pass claimed/redeemed counts + per-Pulse Pass breakdown table.
+   - **Public (unauthenticated)**: Shows only `activePulses` (พิกัดลับที่เปิดรับอยู่) + live PM2.5 status without duplicate login prompts. (`passesClaimed`, `passesRedeemed`, `scamsBlocked`, `costMeter`, and `pdpaAudit` are omitted from both API payload and UI.)
+   - **Host (`host` session)**: Shows strictly that Host's `activePulses`, total open Pass quota (`totalPassesOpen` / remaining), and Pass claimed/redeemed counts + full-width per-Pulse Pass breakdown table.
    - **Admin (`admin` session)**: Shows all 4 city-wide KPIs (`activePulses`, `passesClaimed`, `passesRedeemed`, `scamsBlocked`).
 2. **Live Chiang Mai Leaflet Map** (public): Toggle between **โหมด PM2.5** (7 districts, Open-Meteo 15-min cache) and **โหมดความหนาแน่น (โล่ง/คึกคัก/หนาแน่น)** (`#0d7a5f` / `#b45309` / `#c84b31`).
-3. **Cost Meter Card (Twist C Proof, public)**: Shows **`0 THB / 100 THB`** (`0 THB/Explorer`) when Groq Free Tier is active, or `~14.5 THB / 100 THB` with Gemini Flash-Lite fallback.
+3. **Cost Meter Card (Twist C Proof, Admin-only)**: Shows **`0 THB / 100 THB`** (`0 THB/Explorer`) when Groq Free Tier is active, or `~14.5 THB / 100 THB` with Gemini Flash-Lite fallback.
 4. **Admin PDPA Audit Log & Host Verification Queue** (`admin` role via `/login`):
    - **`GPS Rows Stored in DB: 0`**, live `telemetry_events` feed (`gps_persisted: false`), scams blocked, and one-click Approve / Revoke for pending Hosts (`PATCH /api/hosts`).
 

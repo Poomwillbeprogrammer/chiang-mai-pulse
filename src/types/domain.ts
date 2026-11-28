@@ -177,7 +177,7 @@ export interface DashboardMetrics {
     scamsBlocked?: number;
   };
   hostMetrics?: HostDashboardMetrics;
-  costMeter: {
+  costMeter?: {
     monthlyBudgetThb: number;
     estimatedMonthlyCostThb: number;
     explorerCount: number;

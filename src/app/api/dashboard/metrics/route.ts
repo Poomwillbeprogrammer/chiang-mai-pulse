@@ -28,37 +28,37 @@ export async function GET(req: NextRequest) {
       getChiangMaiTraffic(),
       listPulses(),
       listHosts(),
-      getStoreStats(),
+      viewerRole === "admin" ? getStoreStats() : Promise.resolve(null),
       viewerRole === "admin" ? listTelemetry(12) : Promise.resolve([]),
       viewerRole === "host" ? listPasses() : Promise.resolve([]),
     ]);
 
   const activePulses = pulses.filter((p) => p.claimedPasses < p.maxPasses).length;
 
-  // Twist C Cost Model for 100 Explorers/month:
-  // LINE Reply API = 0 THB, Vercel/Supabase Free Tier = 0 THB, Open-Meteo + OSM = 0 THB.
-  // When GROQ_API_KEY is configured, Groq Free Tier makes LLM cost 0 THB/month!
-  const usingGroqFree = Boolean(process.env.GROQ_API_KEY?.trim());
-  const baseMonthlyLlmThb = usingGroqFree ? 0 : 14.5;
-  const extraTokenThb = usingGroqFree
-    ? 0
-    : Math.round((stats.totalLlmTokens / 1_000_000) * 15 * 100) / 100;
-  const geminiFlashLiteThb = Math.round((baseMonthlyLlmThb + extraTokenThb) * 10) / 10;
-  const explorerCount = 100;
+  if (viewerRole === "admin" && stats) {
+    // Twist C Cost Model for 100 Explorers/month:
+    // LINE Reply API = 0 THB, Vercel/Supabase Free Tier = 0 THB, Open-Meteo + OSM = 0 THB.
+    // When GROQ_API_KEY is configured, Groq Free Tier makes LLM cost 0 THB/month!
+    const usingGroqFree = Boolean(process.env.GROQ_API_KEY?.trim());
+    const baseMonthlyLlmThb = usingGroqFree ? 0 : 14.5;
+    const extraTokenThb = usingGroqFree
+      ? 0
+      : Math.round((stats.totalLlmTokens / 1_000_000) * 15 * 100) / 100;
+    const geminiFlashLiteThb = Math.round((baseMonthlyLlmThb + extraTokenThb) * 10) / 10;
+    const explorerCount = 100;
 
-  const costMeter = {
-    monthlyBudgetThb: 100,
-    estimatedMonthlyCostThb: geminiFlashLiteThb,
-    explorerCount,
-    costPerExplorerThb: Math.round((geminiFlashLiteThb / explorerCount) * 100) / 100,
-    breakdown: {
-      lineReplyApiThb: 0,
-      vercelAndSupabaseThb: 0,
-      geminiFlashLiteThb,
-    },
-  };
+    const costMeter = {
+      monthlyBudgetThb: 100,
+      estimatedMonthlyCostThb: geminiFlashLiteThb,
+      explorerCount,
+      costPerExplorerThb: Math.round((geminiFlashLiteThb / explorerCount) * 100) / 100,
+      breakdown: {
+        lineReplyApiThb: 0,
+        vercelAndSupabaseThb: 0,
+        geminiFlashLiteThb,
+      },
+    };
 
-  if (viewerRole === "admin") {
     const verifiedHosts = hosts.filter((h) => h.verified).length;
     const passesClaimed = stats.passesIssuedCount;
     const passesRedeemed = stats.passesRedeemedCount;
@@ -143,12 +143,11 @@ export async function GET(req: NextRequest) {
         activePulses,
       },
       hostMetrics,
-      costMeter,
     };
     return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
   }
 
-  // Public (unauthenticated): only activePulses count, environment/traffic, and Cost Meter
+  // Public (unauthenticated): only activePulses count and environment/traffic
   const payload: DashboardMetrics = {
     viewerRole: "public",
     environment,
@@ -156,7 +155,6 @@ export async function GET(req: NextRequest) {
     kpis: {
       activePulses,
     },
-    costMeter,
   };
   return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
 }
