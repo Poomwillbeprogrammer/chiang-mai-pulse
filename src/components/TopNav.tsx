@@ -54,9 +54,11 @@ export function TopNav() {
     <header className="topbar">
       <div className="topbar-inner">
         <Link href="/" className="brand">
-          <span className="brand-mark">
-            <CompassIcon width={14} height={14} />
-          </span>
+          <img
+            src="/images/logo.png"
+            alt="Painaidee_CNX"
+            style={{ height: "38px", width: "auto", objectFit: "contain", display: "block" }}
+          />
           <span>Painaidee_CNX</span>
         </Link>
 
