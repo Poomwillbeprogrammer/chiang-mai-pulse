@@ -102,7 +102,7 @@ Every screen relies on structural 1px hairlines (`#d8d2c6`), tabular numerals, a
 The palette is restrained and daylight-first, anchoring high-density Thai and numeric information on warm stone paper with one primary civic accent and clear operational status tones.
 
 ### Primary
-- **Terracotta Ink** (`#c84b31`): Primary CTAs (`ออกรหัส Pass ทดสอบ`, `เผยแพร่ Pulse`), text selection background, and keyboard focus rings. Hover shifts to `#a83b24`.
+- **Terracotta Ink** (`#c84b31`): Primary CTAs (`ออกรหัส Pass ทดสอบ`, `เผยแพร่พิกัดลับ`), text selection background, and keyboard focus rings. Hover shifts to `#a83b24`.
 
 ### Secondary
 - **Jade Verified** (`#0d7a5f`): Pass check-in confirmation (`VERIFIED & REDEEMED`), PDPA `GPS Rows Stored: 0` seals, healthy air status, and the Cost Meter fill.
@@ -130,7 +130,7 @@ The palette is restrained and daylight-first, anchoring high-density Thai and nu
 **Character:** Anuphan keeps Thai script legible and compact across dense ledger rows and form labels without decorative quirks, while JetBrains Mono locks PM2.5 readings, Pass codes, coordinates, and timestamps into crisp tabular columns (`font-variant-numeric: tabular-nums`).
 
 ### Hierarchy
-- **Display** (`700`, `2.1rem` / `1.65rem` mobile, `1.15` line-height, `-0.03em`): Page titles (`Painaidee_CNX`, `Host Portal`, `Live Smart City Dashboard`).
+- **Display** (`700`, `2.1rem` / `1.65rem` mobile, `1.15` line-height, `-0.03em`): Page titles (`Painaidee_CNX`, `พอร์ทัลร้านค้า`, `Painaidee_CNX แดชบอร์ดเรียลไทม์`).
 - **Headline** (`700`, `1.15rem`, `1.3` line-height, `-0.015em`): Sheet and ledger section titles.
 - **Body** (`400`, `1rem` lead / `0.88rem`–`0.9rem` dense copy, `1.55` line-height, max `62ch` on prose): Explanations and Pulse descriptions.
 - **Label** (`600`, `0.75rem`–`0.82rem`): Table headers, field labels, and status pills.
@@ -141,7 +141,7 @@ The palette is restrained and daylight-first, anchoring high-density Thai and nu
 
 ## Layout
 
-Content sits inside a centered `1180px` container (`1.75rem` top padding, `1.25rem` horizontal gutter). The landing view uses an asymmetric `1.35fr / 1fr` split (`split-hero`) pairing editorial overview and live Environment Snapshot with the Instant Pass Desk, followed by a full-width filterable ruled Pulse ledger. Host Portal uses a `1fr / 1.35fr` split (`split-desk`) separating check-in from Pulse creation. Dashboard opens with a 4-cell hairline-divided KPI strip collapsing to `2x2` below `960px`. Ledger rows collapse cleanly to stacked single-column entries below `760px`.
+Content sits inside a centered `1180px` container (`1.75rem` top padding, `1.25rem` horizontal gutter). The landing view uses an asymmetric `split-desk` hero pairing editorial overview and live Environment Snapshot with the Instant Pass Desk, followed directly below the hero banner by the full-width `Quick-Vibe` search bar (including the `เลี่ยงคนเยอะ (โล่ง)` toggle and 4-group filter dropdown), a compact District & Auto-Trip toolbar, and the 3-column พิกัดลับ (`Pulse`) card grid. พอร์ทัลร้านค้า (`/host`) uses a `split-desk` layout separating check-in from พิกัดลับ creation. แดชบอร์ดเรียลไทม์ (`/dashboard`) opens with a 4-cell hairline-divided KPI strip collapsing to `2x2` below `960px`. Ledger rows collapse cleanly to stacked single-column entries below `760px`.
 
 ## Elevation & Depth
 

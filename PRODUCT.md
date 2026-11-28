@@ -18,15 +18,15 @@ Painaidee_CNX is a hyper-local Smart City discovery and measurable footfall plat
 
 ## Positioning
 
-Unlike generic map or review apps that require downloads, track user GPS history, or leave venues without measurable ROI, Painaidee_CNX runs zero-install via LINE OA Reply API, processes Explorer GPS strictly in RAM (never stored), adapts recommendations live to real Chiang Mai PM2.5 (`Environment Snapshot`) using Gemini Flash-Lite, and proves real footfall via HMAC-SHA256 single-use Passes.
+Unlike generic map or review apps that require downloads, track user GPS history, or leave venues without measurable ROI, Painaidee_CNX runs zero-install via LINE OA Reply API, processes Explorer GPS strictly in RAM (never stored), adapts recommendations live to real Chiang Mai PM2.5 (`Environment Snapshot`) and Traffic/Crowd Density (`โล่ง` / `คึกคัก` / `หนาแน่น`) using Groq Free Tier (`llama-3.1-8b-instant`, 0 THB) with Gemini 2.5 Flash-Lite fallback, and proves real footfall via HMAC-SHA256 single-use Passes.
 
 ## Operating Context
 
 - **Four core web routes**:
-  - `/` — **สำรวจพิกัดลับ** (`Explorer`): live Chiang Mai PM2.5 Environment Snapshot, `Quick-Vibe` search & filter dropdown (`เลี่ยงคนเยอะ (โล่ง)` + 4-group filters), District & Auto-Trip toolbar, and interactive Demo Pass claim.
-  - `/host` — **พอร์ทัลร้านค้า** (`Host`): venue check-in (12-char Pass verification & redemption), Verified Host พิกัดลับ (`Pulse`) publishing with Anti-Scam gating, and Subscription tier management.
-  - `/dashboard` — **แดชบอร์ดเรียลไทม์** (`Live Dashboard`): auto-refreshing (5s) Smart City metrics with Leaflet PM2.5 & Crowd Density Map, Footfall KPIs, Cost Meter (≤ 100 THB/mo for 100 Explorers), and PDPA Zero-GPS Audit Log (`GPS Rows Stored: 0`).
-  - `/login` — Role-based login for Hosts and Admins.
+  - `/` — **สำรวจพิกัดลับ** (`Explorer`, zero login): live Chiang Mai PM2.5 Environment Snapshot, `Quick-Vibe` Thai natural-language search & filter dropdown (`เลี่ยงคนเยอะ (โล่ง)` + 4-group filters), District & Auto-Trip toolbar, and interactive Demo Pass claim.
+  - `/host` — **พอร์ทัลร้านค้า** (`Host` / `Admin`, signed Cookie Auth): venue check-in (12-char Pass verification & redemption), Verified Host พิกัดลับ (`Pulse`) publishing with Anti-Scam, Geo-Fence, and Subscription quota (`402`) gating, plus Subscription tier management (`Free` / `Pro` / `City Partner`).
+  - `/dashboard` — **แดชบอร์ดเรียลไทม์** (`Live Dashboard`): auto-refreshing (5s) Smart City metrics with public Leaflet PM2.5 & Crowd Density Map and Cost Meter (`0 THB/mo` with Groq or `~14.5 THB/mo` with Gemini, ≤ 100 THB/mo for 100 Explorers), plus Admin-gated PDPA Zero-GPS Audit Log (`GPS Rows Stored: 0`) and Host Verification Queue.
+  - `/login` — HMAC-SHA256 signed `HttpOnly` Cookie Auth (`painaidee_session`) for Hosts and Admins.
 - **Primary mobile entry**: LINE Official Account webhook (`/api/line/webhook`) using free Reply API and Flex Messages.
 
 ## Capabilities and Constraints
@@ -44,7 +44,7 @@ Unlike generic map or review apps that require downloads, track user GPS history
 ## Evidence on Hand
 
 - Live Open-Meteo Chiang Mai PM2.5 feed (`/api/environment`) and Traffic/Crowd feed (`/api/traffic`).
-- 20 seeded Chiang Mai Hosts (19 verified + 1 `host-unverified-demo` for live security demo) and 26 balanced indoor/outdoor Pulses across 7 districts (`src/data/hosts.ts`, `src/data/pulses.ts`), each with a unique photo in `public/images/pulses/`.
+- 20 seeded Chiang Mai Hosts (19 verified + 1 `host-unverified-demo` for live security demo) and 26 balanced indoor/outdoor Pulses across 7 districts (`นิมมาน`, `คูเมือง`, `สันติธรรม`, `ช้างม่อย`, `วัดเกต`, `สุเทพ`, `แม่ริม`), with 7 local photos in `public/images/` (`hero-doi-suthep.jpg`, `cat-*.jpg`) plus Google ratings/reviews and Google Maps deep links.
 - Live telemetry & Cost Meter metrics endpoint (`/api/dashboard/metrics`) showing `gpsRowsStored: 0` and itemized cost breakdown (`≤ 100 THB/mo` for 100 Explorers).
 
 ## Product Principles

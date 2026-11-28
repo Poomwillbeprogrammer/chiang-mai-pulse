@@ -15,17 +15,18 @@
 3. **App Pass Activity (20%):** นับยอด `claimedPasses / maxPasses` และ `pass_redeemed` ล่าสุดในระบบ (และรองรับปุ่ม Manual Crowd Toggle สำหรับ Host ในอนาคต)
 
 ### ระดับความหนาแน่น (Crowd Level)
-- `low` (🟢 โล่ง / น่าจะคนน้อย): `< 35%`
-- `moderate` (🟡 คึกคัก / ปานกลาง): `35% – 70%`
-- `high` (🔴 แน่น / ย่านวุ่นวาย): `> 70%`
+ใช้ป้ายกำกับมาตรฐานเดียวกันทั้งบนหน้าเว็บ (`/`), แดชบอร์ด (`/dashboard`), และ LINE OA:
+- `low` (**`โล่ง`**, `#0d7a5f`): `< 35%`
+- `moderate` (**`คึกคัก`**, `#b45309`): `35% – 70%`
+- `high` (**`หนาแน่น`**, `#c84b31`): `> 70%`
 
-> **UX & Honesty Rule:** แสดงป้ายกำกับเป็น "บรรยากาศย่าน / คาดการณ์ความหนาแน่น" เพื่อความโปร่งใสกับผู้ใช้
+> **UX & Honesty Rule:** แสดงป้ายกำกับเป็น "คาดการณ์ความหนาแน่น" (`โล่ง` / `คึกคัก` / `หนาแน่น`) เพื่อความโปร่งใสกับผู้ใช้
 
 ---
 
 ## 2. การเชื่อมกับระบบจัดทริป (`จัดทริปอัตโนมัติ`)
 
-ต่อยอดจาก `planLineTrip` ใน `src/lib/ai-matcher.ts`:
+ต่อยอดจาก `buildLineTrip` ใน `src/lib/ai-matcher.ts`:
 - คำนวณ **เวลาเดินทางจริง (นาที)** ระหว่างจุดแวะพักแต่ละจุด (Stop 1 → Stop 2 → Stop 3):
   - **โหมดประหยัดโควตา:** คำนวณจาก `distanceKm * 1.35` หารด้วย `currentSpeed` ของย่านที่ได้จาก Traffic Cache
   - **โหมดแม่นยำ (Optional):** เรียก **TomTom Routing API** (`calculateRoute` พร้อม `traffic=true`) เฉพาะตอนกดจัดทริป (1–2 requests/ทริป)
@@ -46,11 +47,11 @@
 - [x] สร้างฟังก์ชันคำนวณเวลาเดินทาง `estimateTravelMinutes` (รองรับ TomTom Flow Cache + Deterministic Fallback)
 
 ### Task 3: Live Dashboard Map Crowd Layer (`src/app/dashboard/page.tsx`, `src/components/ChiangMaiPmMap.tsx`)
-- [x] เพิ่มปุ่มสลับ Layer บนแผนที่ Leaflet: **โหมด PM2.5** / **โหมดความแออัด (Crowd Density)**
+- [x] เพิ่มปุ่มสลับ Layer บนแผนที่ Leaflet: **โหมด PM2.5** / **โหมดความหนาแน่น (โล่ง/คึกคัก/หนาแน่น)**
 - [x] แสดงวงกลมระดับย่าน (`L.circle`) ตามสีความหนาแน่น (`#0d7a5f` / `#b45309` / `#c84b31`) พร้อม Tooltip แสดงความเร็วรถเฉลี่ยและระดับความคึกคัก
 - [x] อัปเดต Popup ของหมุด `Pulse` ให้แสดงสถานะความหนาแน่นปัจจุบัน
 
 ### Task 4: Trip Planner & UI Integration (`src/lib/ai-matcher.ts`, `src/lib/line-flex.ts`, `src/components/ExplorerLedger.tsx`)
-- [x] อัปเดต `planLineTrip` ให้คำนวณ `travelMinutesFromPrev` ระหว่างจุดแวะ และปรับคะแนนเพื่อเลี่ยงจุดที่แออัด
-- [x] แสดงข้อมูลเวลาเดินทางรวม + ป้ายความหนาแน่นในการ์ด LINE Flex (`buildTripCarouselFlex` / `buildPulseCarouselFlex`)
+- [x] อัปเดต `buildLineTrip` ให้คำนวณ `travelMinutesFromPrev` ระหว่างจุดแวะ และปรับคะแนนเพื่อเลี่ยงจุดที่แออัด
+- [x] แสดงข้อมูลเวลาเดินทางรวม + ป้ายความหนาแน่น (`โล่ง` / `คึกคัก` / `หนาแน่น`) ในการ์ด LINE Flex (`buildTripCarouselFlex` / `buildPulseCarouselFlex`)
 - [x] แสดงป้ายความหนาแน่นและเวลาเดินทางโดยประมาณบนหน้าเว็บ Explorer Showcase (`/`)

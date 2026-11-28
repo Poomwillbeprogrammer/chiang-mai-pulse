@@ -1,6 +1,6 @@
-# Painaidee_CNX (Chiang Mai Pulse)
+# Painaidee_CNX
 
-Smart City Hackathon project for Chiang Mai: connecting **Explorers** on LINE OA and Web with under-discovered local **Pulses** from verified **Hosts**, using real Chiang Mai air-quality (PM2.5) and traffic/crowd data while keeping operating costs **≤ 100 THB/month for 100 Explorers**.
+Smart City Hackathon project for Chiang Mai: connecting **Explorers** on LINE OA and Web with under-discovered local **Pulses** from verified **Hosts**, using real Chiang Mai air-quality (PM2.5) and traffic/crowd data while keeping operating costs **≤ 100 THB/month for 100 Explorers** (**0 THB/mo** with Groq Free Tier, or **~14.5 THB/mo** with Gemini Flash-Lite fallback).
 
 ## Docs
 - Glossary: [CONTEXT.md](./CONTEXT.md)
@@ -11,14 +11,14 @@ Smart City Hackathon project for Chiang Mai: connecting **Explorers** on LINE OA
 - Architecture Decisions: [docs/adr/](./docs/adr/)
 
 ## Core Architecture
-1. **LINE OA & Bot Flow**: `src/app/api/line/webhook/route.ts` — LINE Flex Message cards, Quick Reply, Trip Planner (`จัดทริป`), Postback for claiming a Pass.
-2. **AI Matcher, Environment & Traffic**: `src/lib/environment.ts` (Open-Meteo PM2.5), `src/lib/traffic.ts` (TomTom Traffic Flow + Peak-Hour Baseline), `src/lib/osm-places.ts`, `src/lib/ai-matcher.ts` (Groq / Gemini Flash-Lite + deterministic fallback).
-3. **Cyber & Trust Layer**: `src/lib/security.ts`, `src/lib/auth.ts` — LINE signature verification, Verified Host gate, Anti-scam filter, HMAC-SHA256 Signed Pass verification, Cookie Auth (`host`/`admin`).
+1. **LINE OA & Bot Flow**: `src/app/api/line/webhook/route.ts` — Lanna Field Guide LINE Flex Message cards (cover photos, Google Maps links, per-district PM2.5 & crowd badges), Quick Reply, Trip Mode (`จัดทริป`), Postback for claiming a Pass.
+2. **AI Matcher, Environment & Traffic**: `src/lib/environment.ts` (Open-Meteo PM2.5 across 7 districts, 15-min cache), `src/lib/traffic.ts` (TomTom Traffic Flow 20-min cache + Peak-Hour Baseline fallback; canonical labels `โล่ง` / `คึกคัก` / `หนาแน่น`), `src/lib/osm-places.ts` (OpenStreetMap Overpass), `src/lib/ai-matcher.ts` (Groq `llama-3.1-8b-instant` 0 THB primary → Gemini 2.5 Flash-Lite → deterministic fallback).
+3. **Cyber, Auth & Subscription Layer**: `src/lib/security.ts`, `src/lib/auth.ts`, `src/middleware.ts` — Zero-login Explorer discovery, HMAC-SHA256 signed `HttpOnly` Cookie Auth (`painaidee_session`) for Host & Admin, Verified Host gate, Anti-scam filter, Chiang Mai Geo-Fence, Host Subscription quotas (`Free` / `Pro` / `City Partner`, `402` gate), and HMAC-SHA256 Signed Single-Use Passes.
 4. **Web App (`/`, `/host`, `/dashboard`, `/login`)**:
-   - `/`: Explorer Pulse Showcase (`26 Pulses` with unique images, live PM2.5 & crowd badges, Trip Planner, Instant Demo Pass).
-   - `/host`: Host Portal (verify/redeem Pass, submit Pulse, subscription tier management).
-   - `/dashboard`: Live Smart City Dashboard (5s auto-refresh, Leaflet PM2.5 & Crowd Map, Cost Meter ≤ 100 THB/mo, PDPA Zero-GPS Audit Log).
-   - `/login`: Role-based login for Hosts and Admins.
+   - `/`: Explorer Pulse Showcase (`20 Hosts` [19 verified + 1 unverified demo], `26 Pulses` across 7 districts with 7 local photos in `public/images/`, Google ratings/reviews, live PM2.5 & crowd badges, Thai natural-language search, Trip Planner, Instant Demo Pass).
+   - `/host`: Host Portal (Cookie Auth required — verify/redeem Pass, submit geo-fenced Pulse, Subscription tier management).
+   - `/dashboard`: Live Smart City Dashboard (5s auto-refresh — public Leaflet PM2.5 & Crowd Map and Cost Meter ≤ 100 THB/mo, plus Admin-gated PDPA Zero-GPS Audit Log & Host Verification Queue).
+   - `/login`: Role-based sign-in for Hosts and Admins.
 
 ## Quick Start
 ```bash
