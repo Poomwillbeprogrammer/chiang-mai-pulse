@@ -41,6 +41,8 @@ export default function ChiangMaiPmMap({
   osmPlaces?: OsmPlace[];
 }) {
   const mapRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [simulateHaze, setSimulateHaze] = useState(false);
 
@@ -56,10 +58,10 @@ export default function ChiangMaiPmMap({
       : d
   );
 
-  // Initialize Leaflet Map + District PM2.5 zones + Pulse markers
+  // Initialize Leaflet Map once on mount so tiles stay loaded across 5s dashboard refreshes
   useEffect(() => {
     const container = mapRef.current;
-    if (!container) return;
+    if (!container || mapInstanceRef.current) return;
 
     const map = L.map(container, {
       center: [18.792, 98.978],
@@ -67,12 +69,33 @@ export default function ChiangMaiPmMap({
       scrollWheelZoom: false,
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 18,
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
     }).addTo(map);
 
-    // Draw real per-district PM2.5 translucent circles
+    const group = L.layerGroup().addTo(map);
+    mapInstanceRef.current = map;
+    layerGroupRef.current = group;
+
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
+
+    return () => {
+      clearTimeout(resizeTimer);
+      map.remove();
+      mapInstanceRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  // Update District PM2.5 zones & Pulse markers without tearing down the map
+  useEffect(() => {
+    const group = layerGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
     for (const d of districts) {
       const color = getAqiColor(d.pm25);
       L.circle([d.lat, d.lng], {
@@ -85,10 +108,9 @@ export default function ChiangMaiPmMap({
         .bindTooltip(`<strong>${escapeHtml(d.district)}</strong><br/>PM2.5: ${d.pm25} µg/m³`, {
           direction: "top",
         })
-        .addTo(map);
+        .addTo(group);
     }
 
-    // Draw interactive Pulse pins (Verified Hosts with Passes)
     for (const p of pulses) {
       const pinColor = p.setting === "indoor" ? "#0d7a5f" : "#c84b31";
       const popupHtml = `
@@ -109,10 +131,9 @@ export default function ChiangMaiPmMap({
         fillOpacity: 0.95,
       })
         .bindPopup(popupHtml)
-        .addTo(map);
+        .addTo(group);
     }
 
-    // Draw live OpenStreetMap Chiang Mai places (0 THB Overpass API)
     for (const place of osmPlaces) {
       const popupHtml = `
         <div style="font-family:system-ui,sans-serif;min-width:170px;line-height:1.4">
@@ -129,13 +150,9 @@ export default function ChiangMaiPmMap({
         fillOpacity: 0.8,
       })
         .bindPopup(popupHtml)
-        .addTo(map);
+        .addTo(group);
     }
-
-    return () => {
-      map.remove();
-    };
-  }, [districts, pulses, osmPlaces, simulateHaze]);
+  }, [environment, pulses, osmPlaces, simulateHaze]);
 
   // Animated PM2.5 Dust Particle Overlay Canvas
   useEffect(() => {
