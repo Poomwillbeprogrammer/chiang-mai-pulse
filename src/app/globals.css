@@ -618,6 +618,14 @@ a {
   overflow: hidden;
 }
 
+.kpi-strip-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kpi-strip-single {
+  grid-template-columns: 1fr;
+}
+
 .kpi-cell {
   padding: 1.05rem 1.2rem;
   border-right: 1px solid var(--rule);
@@ -1004,6 +1012,14 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .kpi-strip-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kpi-strip-single {
+    grid-template-columns: 1fr;
+  }
+
   .kpi-cell:nth-child(2n) {
     border-right: none;
   }
@@ -1026,6 +1042,19 @@ a {
 
   .pulse-grid {
     grid-template-columns: 1fr;
+  }
+
+  .kpi-strip-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .kpi-strip-3 .kpi-cell {
+    border-right: none;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .kpi-strip-3 .kpi-cell:last-child {
+    border-bottom: none;
   }
 
   .hero-title {

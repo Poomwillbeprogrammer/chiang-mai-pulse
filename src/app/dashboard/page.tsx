@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRightIcon, RefreshIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
 import type { OsmPlace } from "@/lib/osm-places";
-import { DashboardMetrics, Host, Pulse, SessionUser } from "@/types/domain";
+import { DashboardMetrics, Host, Pulse } from "@/types/domain";
 
 const ChiangMaiPmMap = dynamic(() => import("@/components/ChiangMaiPmMap"), {
   ssr: false,
@@ -23,7 +23,6 @@ export default function DashboardPage() {
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [osmPlaces, setOsmPlaces] = useState<OsmPlace[]>([]);
-  const [session, setSession] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [apiWarning, setApiWarning] = useState<string | null>(null);
@@ -34,11 +33,10 @@ export default function DashboardPage() {
   const fetchMetrics = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [mRes, pRes, oRes, meRes] = await Promise.all([
+      const [mRes, pRes, oRes] = await Promise.all([
         fetch("/api/dashboard/metrics", { cache: "no-store" }),
         fetch("/api/pulses", { cache: "no-store" }),
         fetch("/api/places/chiangmai", { cache: "no-store" }),
-        fetch("/api/auth/me", { cache: "no-store" }),
       ]);
       const failed: string[] = [];
       if (mRes.ok) {
@@ -60,10 +58,6 @@ export default function DashboardPage() {
         setOsmPlaces(oData.places ?? []);
       } else {
         failed.push("places");
-      }
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        setSession(meData.authenticated ? (meData.user as SessionUser) : null);
       }
       setApiWarning(failed.length > 0 ? `ข้อมูลบางส่วนอัปเดตไม่สำเร็จ (${failed.join(", ")})` : null);
     } catch {
@@ -134,7 +128,10 @@ export default function DashboardPage() {
     Math.round((metrics.costMeter.estimatedMonthlyCostThb / metrics.costMeter.monthlyBudgetThb) * 100)
   );
 
-  const isAdmin = session?.role === "admin";
+  const isAdmin = metrics.viewerRole === "admin";
+  const isHost = metrics.viewerRole === "host" && Boolean(metrics.hostMetrics);
+  const hostMetrics = metrics.hostMetrics;
+  const pdpaAudit = metrics.pdpaAudit;
 
   const sortedHosts = [...hosts].sort((a, b) => {
     const score = (h: Host) => {
@@ -154,10 +151,16 @@ export default function DashboardPage() {
         <div>
           <h1 className="page-title">Painaidee_CNX แดชบอร์ดเรียลไทม์</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
-            ภาพรวมสถานการณ์เชียงใหม่ ยอดเช็กอิน และความคุ้มค่าแบบเรียลไทม์
+            {isAdmin
+              ? "ภาพรวมทั้งเมืองเชียงใหม่ ยอดเช็กอินจริง ความปลอดภัย PDPA และคิวรับรองร้านค้า"
+              : isHost && hostMetrics
+                ? `ภาพรวมพิกัดลับและยอด Pass ของร้าน ${hostMetrics.hostName}`
+                : "ภาพรวมพิกัดลับในเชียงใหม่ สภาพอากาศ PM2.5 และความคุ้มค่าแบบเรียลไทม์"}
           </p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          {isAdmin && <span className="pill pill-terracotta">โหมด Admin</span>}
+          {isHost && <span className="pill pill-jade">โหมดร้านค้า (Host)</span>}
           <span className="mono muted" style={{ fontSize: "0.8rem" }}>
             อัปเดต {lastUpdated || "เมื่อสักครู่"}
           </span>
@@ -174,33 +177,98 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* 4-Cell Ruled KPI Strip */}
-      <section className="kpi-strip" aria-label="ตัวชี้วัดหลัก">
-        <div className="kpi-cell">
-          <div className="kpi-label">พิกัดลับที่เปิดรับอยู่</div>
-          <div className="kpi-value num">{metrics.kpis.activePulses}</div>
-          <div className="kpi-sub">จุดในเชียงใหม่</div>
-        </div>
-        <div className="kpi-cell">
-          <div className="kpi-label">Pass ที่ถูกขอรับ</div>
-          <div className="kpi-value num">{metrics.kpis.passesClaimed}</div>
-          <div className="kpi-sub">สิทธิ์ใช้ได้ครั้งเดียว</div>
-        </div>
-        <div className="kpi-cell">
-          <div className="kpi-label">เช็กอินจริง (Footfall)</div>
-          <div className="kpi-value num" style={{ color: "var(--jade)" }}>
-            {metrics.kpis.passesRedeemed}
+      {/* Role-Aware KPI Strip */}
+      {isAdmin ? (
+        <section className="kpi-strip" aria-label="ตัวชี้วัดหลักสำหรับ Admin">
+          <div className="kpi-cell">
+            <div className="kpi-label">พิกัดลับที่เปิดรับอยู่</div>
+            <div className="kpi-value num">{metrics.kpis.activePulses}</div>
+            <div className="kpi-sub">จุดในเชียงใหม่</div>
           </div>
-          <div className="kpi-sub num-sans">อัตราใช้สิทธิ์: {metrics.kpis.redemptionRatePct}%</div>
-        </div>
-        <div className="kpi-cell">
-          <div className="kpi-label">สกัดสแปม / ไม่ผ่านเกณฑ์</div>
-          <div className="kpi-value num" style={{ color: "var(--terracotta)" }}>
-            {metrics.kpis.scamsBlocked}
+          <div className="kpi-cell">
+            <div className="kpi-label">Pass ที่ถูกขอรับ</div>
+            <div className="kpi-value num">{metrics.kpis.passesClaimed ?? 0}</div>
+            <div className="kpi-sub">สิทธิ์ใช้ได้ครั้งเดียว</div>
           </div>
-          <div className="kpi-sub">ระบบคัดกรองอัตโนมัติ</div>
-        </div>
-      </section>
+          <div className="kpi-cell">
+            <div className="kpi-label">เช็กอินจริง (Footfall)</div>
+            <div className="kpi-value num" style={{ color: "var(--jade)" }}>
+              {metrics.kpis.passesRedeemed ?? 0}
+            </div>
+            <div className="kpi-sub num-sans">อัตราใช้สิทธิ์: {metrics.kpis.redemptionRatePct ?? 0}%</div>
+          </div>
+          <div className="kpi-cell">
+            <div className="kpi-label">สกัดสแปม / ไม่ผ่านเกณฑ์</div>
+            <div className="kpi-value num" style={{ color: "var(--terracotta)" }}>
+              {metrics.kpis.scamsBlocked ?? 0}
+            </div>
+            <div className="kpi-sub">ระบบคัดกรองอัตโนมัติ</div>
+          </div>
+        </section>
+      ) : isHost && hostMetrics ? (
+        <section className="kpi-strip kpi-strip-3" aria-label="ตัวชี้วัดของร้านค้า">
+          <div className="kpi-cell">
+            <div className="kpi-label">พิกัดลับของร้านคุณที่เปิดรับอยู่</div>
+            <div className="kpi-value num">{hostMetrics.activePulses}</div>
+            <div className="kpi-sub">
+              จากทั้งหมด {hostMetrics.totalPulses} พิกัดลับของร้าน (ภาพรวมเชียงใหม่ {metrics.kpis.activePulses} จุด)
+            </div>
+          </div>
+          <div className="kpi-cell">
+            <div className="kpi-label">Pass ที่เปิดรับทั้งหมด</div>
+            <div className="kpi-value num">{hostMetrics.totalPassesOpen}</div>
+            <div className="kpi-sub num-sans">
+              คงเหลือให้ Explorer กดรับอีก {hostMetrics.totalPassesRemaining} สิทธิ์
+            </div>
+          </div>
+          <div className="kpi-cell">
+            <div className="kpi-label">Pass ที่ถูกขอรับ / ใช้ไปแล้ว</div>
+            <div className="kpi-value num" style={{ color: "var(--jade)" }}>
+              {hostMetrics.passesRedeemed}
+              <span className="muted" style={{ fontSize: "1rem", fontWeight: 600 }}>
+                {" "}
+                / {hostMetrics.passesClaimed} ขอรับ
+              </span>
+            </div>
+            <div className="kpi-sub num-sans">
+              เช็กอินใช้สิทธิ์แล้ว {hostMetrics.passesRedeemed} ครั้ง (อัตราใช้สิทธิ์ {hostMetrics.redemptionRatePct}%)
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section className="kpi-strip kpi-strip-single" aria-label="ตัวชี้วัดสาธารณะ">
+          <div
+            className="kpi-cell"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "0.9rem",
+            }}
+          >
+            <div>
+              <div className="kpi-label">พิกัดลับที่เปิดรับอยู่</div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: "0.55rem", flexWrap: "wrap" }}>
+                <div className="kpi-value num">{metrics.kpis.activePulses}</div>
+                <span className="muted" style={{ fontSize: "0.9rem", fontWeight: 600 }}>
+                  จุดในเชียงใหม่
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              <span className="muted" style={{ fontSize: "0.84rem" }}>
+                สถิติ Pass ของร้านค้า ยอดเช็กอินจริง และการสกัดสแปมสงวนไว้สำหรับ Host และ Admin
+              </span>
+              <Link href="/login?next=/dashboard" className="btn btn-outline btn-sm">
+                <span>เข้าสู่ระบบ Host / Admin</span>
+                <ArrowRightIcon />
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Hero Map: Live Chiang Mai PM2.5 + Crowd Density Map */}
       <ChiangMaiPmMap
@@ -210,7 +278,7 @@ export default function DashboardPage() {
         osmPlaces={osmPlaces}
       />
 
-      {/* Bottom 2-Column Row: Cost Meter & PDPA Audit Log (Admin-only) */}
+      {/* Bottom 2-Column Row: Cost Meter & Role-specific Operations Panel */}
       <div className="split-2">
         <section className="sheet sheet-pad">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
@@ -256,7 +324,7 @@ export default function DashboardPage() {
           </details>
         </section>
 
-        {isAdmin ? (
+        {isAdmin && pdpaAudit ? (
           <section className="ledger">
             <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
               <div>
@@ -265,12 +333,12 @@ export default function DashboardPage() {
                   <span>บันทึกความปลอดภัยและ PDPA</span>
                 </h2>
                 <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
-                  ประมวลผลพิกัดใน RAM แล้วลบทิ้งทันที: <span className="mono">{metrics.pdpaAudit.ramOnlyLookups}</span> ครั้ง
+                  ประมวลผลพิกัดใน RAM แล้วลบทิ้งทันที: <span className="mono">{pdpaAudit.ramOnlyLookups}</span> ครั้ง
                 </div>
               </div>
 
               <span className="pill pill-jade mono" style={{ fontSize: "0.82rem", padding: "0.3rem 0.65rem" }}>
-                GPS Rows Stored: {metrics.pdpaAudit.gpsRowsStored}
+                GPS Rows Stored: {pdpaAudit.gpsRowsStored}
               </span>
             </div>
 
@@ -284,7 +352,7 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {metrics.pdpaAudit.recentEvents.slice(0, 6).map((ev) => (
+                  {pdpaAudit.recentEvents.slice(0, 6).map((ev) => (
                     <tr key={ev.id}>
                       <td>
                         <span className={ev.eventType === "scam_blocked" || ev.eventType === "rate_limited" ? "pill pill-crimson" : "pill"}>
@@ -301,21 +369,80 @@ export default function DashboardPage() {
               </table>
             </div>
           </section>
+        ) : isHost && hostMetrics ? (
+          <section className="ledger">
+            <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+              <div>
+                <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <StoreIcon />
+                  <span>สรุป Pass รายพิกัดลับของคุณ ({hostMetrics.pulses.length})</span>
+                </h2>
+                <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
+                  ติดตามโควตาที่เปิดรับ ยอดขอรับ และเช็กอินจริงหน้าร้านเฉพาะบัญชีของคุณ
+                </div>
+              </div>
+
+              <Link href="/host" className="btn btn-primary btn-sm">
+                <span>จัดการร้าน &amp; เช็กอิน Pass</span>
+                <ArrowRightIcon />
+              </Link>
+            </div>
+
+            {hostMetrics.pulses.length === 0 ? (
+              <div style={{ padding: "1.25rem", display: "grid", gap: "0.65rem" }}>
+                <div className="muted" style={{ fontSize: "0.88rem" }}>
+                  ร้านของคุณยังไม่มีพิกัดลับที่เปิดรับอยู่ — ไปที่พอร์ทัลร้านค้าเพื่อสร้างพิกัดลับหรือส่งคำขอรับรอง Host
+                </div>
+              </div>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>พิกัดลับ</th>
+                      <th className="num-col">เปิดรับ</th>
+                      <th className="num-col">ขอรับแล้ว</th>
+                      <th className="num-col">ใช้ไปแล้ว</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hostMetrics.pulses.map((p) => (
+                      <tr key={p.pulseId}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{p.title}</div>
+                          <div className="muted" style={{ fontSize: "0.75rem" }}>
+                            {p.district} · เหลือ {p.remainingPasses} สิทธิ์
+                          </div>
+                        </td>
+                        <td className="num-col">{p.maxPasses}</td>
+                        <td className="num-col">{p.claimedPasses}</td>
+                        <td className="num-col" style={{ color: "var(--jade)", fontWeight: 700 }}>
+                          {p.redeemedPasses}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         ) : (
           <section className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1rem" }}>
             <div style={{ display: "grid", gap: "0.5rem" }}>
               <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                 <ShieldCheckIcon />
-                <span>ส่วนกำกับดูแลเฉพาะ Admin</span>
+                <span>เข้าสู่ระบบสำหรับร้านค้าและ Admin</span>
               </h2>
               <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-                เข้าสู่ระบบ Admin เพื่อดูบันทึกความปลอดภัย PDPA และจัดการคิวรับรองร้านค้า
+                • <strong>ร้านค้า (Host)</strong>: ดูจำนวน Pass ที่เปิดรับและ Pass ที่ใช้ไปแล้วของร้านคุณ
+                <br />
+                • <strong>Admin</strong>: ดูยอด Pass ทั้งเมือง สถิติสกัดสแปม บันทึก PDPA และคิวรับรองร้านค้า
               </p>
             </div>
 
             <div>
               <Link href="/login?next=/dashboard" className="btn btn-primary">
-                <span>เข้าสู่ระบบ Admin</span>
+                <span>เข้าสู่ระบบ Host / Admin</span>
                 <ArrowRightIcon />
               </Link>
             </div>

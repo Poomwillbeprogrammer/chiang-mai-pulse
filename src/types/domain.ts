@@ -141,17 +141,42 @@ export interface RankedPulse {
   estimatedTravelMinutes?: number;
 }
 
+export interface HostPulseMetric {
+  pulseId: string;
+  title: string;
+  district: string;
+  maxPasses: number;
+  claimedPasses: number;
+  remainingPasses: number;
+  redeemedPasses: number;
+}
+
+export interface HostDashboardMetrics {
+  hostId: string;
+  hostName: string;
+  activePulses: number;
+  totalPulses: number;
+  totalPassesOpen: number;
+  totalPassesRemaining: number;
+  passesClaimed: number;
+  passesRedeemed: number;
+  redemptionRatePct: number;
+  pulses: HostPulseMetric[];
+}
+
 export interface DashboardMetrics {
+  viewerRole: "public" | "host" | "admin";
   environment: EnvironmentSnapshot;
   traffic?: TrafficSnapshot;
   kpis: {
     activePulses: number;
-    verifiedHosts: number;
-    passesClaimed: number;
-    passesRedeemed: number;
-    redemptionRatePct: number;
-    scamsBlocked: number;
+    verifiedHosts?: number;
+    passesClaimed?: number;
+    passesRedeemed?: number;
+    redemptionRatePct?: number;
+    scamsBlocked?: number;
   };
+  hostMetrics?: HostDashboardMetrics;
   costMeter: {
     monthlyBudgetThb: number;
     estimatedMonthlyCostThb: number;
@@ -163,7 +188,7 @@ export interface DashboardMetrics {
       geminiFlashLiteThb: number;
     };
   };
-  pdpaAudit: {
+  pdpaAudit?: {
     gpsRowsStored: 0;
     ramOnlyLookups: number;
     recentEvents: TelemetryEvent[];

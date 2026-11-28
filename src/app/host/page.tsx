@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ClockIcon, ShieldCheckIcon, StoreIcon, TicketIcon } from "@/components/Icons";
 import { getSpotlightDaysRemaining, SPOTLIGHT_DAYS_BY_PLAN } from "@/lib/spotlight";
-import { Host, Pulse, SessionUser, SubscriptionPlan } from "@/types/domain";
+import { Host, HostDashboardMetrics, Pulse, SessionUser, SubscriptionPlan } from "@/types/domain";
 
 const DISTRICT_PRESETS: Record<string, { lat: number; lng: number }> = {
   "คูเมือง": { lat: 18.7883, lng: 98.9853 },
@@ -77,6 +77,7 @@ function HostPortalContent() {
   const [session, setSession] = useState<SessionUser | null>(null);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [pulses, setPulses] = useState<Pulse[]>([]);
+  const [hostMetrics, setHostMetrics] = useState<HostDashboardMetrics | null>(null);
 
   const [passCode, setPassCode] = useState(initialCode);
   const [verifyLoading, setVerifyLoading] = useState(false);
@@ -114,9 +115,10 @@ function HostPortalContent() {
 
   const loadData = useCallback(async () => {
     try {
-      const [meRes, pulseRes] = await Promise.all([
+      const [meRes, pulseRes, metricsRes] = await Promise.all([
         fetch("/api/auth/me", { cache: "no-store" }),
         fetch("/api/pulses", { cache: "no-store" }),
+        fetch("/api/dashboard/metrics", { cache: "no-store" }),
       ]);
       if (meRes.ok) {
         const meData = await meRes.json();
@@ -130,6 +132,10 @@ function HostPortalContent() {
         const data = await pulseRes.json();
         setHosts(data.hosts ?? []);
         setPulses(data.pulses ?? []);
+      }
+      if (metricsRes.ok) {
+        const mData = await metricsRes.json();
+        setHostMetrics(mData.hostMetrics ?? null);
       }
     } catch {
       // Ignore transient load error
@@ -175,6 +181,7 @@ function HostPortalContent() {
           pulseTitle: data.pulse?.title,
           passPerk: data.pulse?.passPerk,
         });
+        loadData();
       }
     } catch {
       setVerifyResult({ ok: false, message: "ไม่สามารถเชื่อมต่อ API ได้" });
@@ -334,8 +341,40 @@ function HostPortalContent() {
             <ShieldCheckIcon width={14} height={14} />
             <span>HMAC Single-Use + Anti-Scam Active</span>
           </span>
+          <Link href="/dashboard" className="btn btn-outline btn-sm">
+            ดู Live Dashboard
+          </Link>
         </div>
       </section>
+
+      {/* Host Pass Summary Strip (Matches /dashboard Host KPIs) */}
+      {isHostRole && hostMetrics && (
+        <section className="kpi-strip kpi-strip-3" aria-label="สรุป Pass ของร้านคุณ">
+          <div className="kpi-cell">
+            <div className="kpi-label">พิกัดลับของร้านคุณที่เปิดรับอยู่</div>
+            <div className="kpi-value num">{hostMetrics.activePulses}</div>
+            <div className="kpi-sub">จากทั้งหมด {hostMetrics.totalPulses} พิกัดลับของร้าน</div>
+          </div>
+          <div className="kpi-cell">
+            <div className="kpi-label">Pass ที่เปิดรับทั้งหมด</div>
+            <div className="kpi-value num">{hostMetrics.totalPassesOpen}</div>
+            <div className="kpi-sub num-sans">คงเหลือให้กดรับ {hostMetrics.totalPassesRemaining} สิทธิ์</div>
+          </div>
+          <div className="kpi-cell">
+            <div className="kpi-label">Pass ที่ถูกขอรับ / ใช้ไปแล้ว</div>
+            <div className="kpi-value num" style={{ color: "var(--jade)" }}>
+              {hostMetrics.passesRedeemed}
+              <span className="muted" style={{ fontSize: "0.95rem", fontWeight: 600 }}>
+                {" "}
+                / {hostMetrics.passesClaimed} ขอรับ
+              </span>
+            </div>
+            <div className="kpi-sub num-sans">
+              เช็กอินใช้สิทธิ์แล้ว {hostMetrics.passesRedeemed} ครั้ง ({hostMetrics.redemptionRatePct}%)
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Unverified Host Banner + Request Verification Action */}
       {activeHost && !activeHost.verified && (
@@ -752,7 +791,11 @@ function HostPortalContent() {
 
       <section className="ledger">
         <div style={{ padding: "0.85rem 1rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h3 className="section-title">พิกัดลับในระบบล่าสุด ({pulses.length})</h3>
+          <h3 className="section-title">
+            {isHostRole
+              ? `พิกัดลับของร้านคุณ (${pulses.filter((p) => p.hostId === effectiveHostId).length})`
+              : `พิกัดลับในระบบล่าสุด (${pulses.length})`}
+          </h3>
           <span className="muted" style={{ fontSize: "0.8rem" }}>อัปเดตทันทีหลังเผยแพร่</span>
         </div>
         <div style={{ overflowX: "auto" }}>
@@ -768,7 +811,7 @@ function HostPortalContent() {
               </tr>
             </thead>
             <tbody>
-              {pulses.slice(0, 6).map((p) => (
+              {(isHostRole ? pulses.filter((p) => p.hostId === effectiveHostId) : pulses.slice(0, 6)).map((p) => (
                 <tr key={p.id}>
                   <td>{p.district}</td>
                   <td style={{ fontWeight: 600 }}>{p.title}</td>

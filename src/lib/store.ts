@@ -393,6 +393,30 @@ export async function issuePass(
   };
 }
 
+export async function listPasses(): Promise<Pass[]> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb.from("passes").select("*");
+      if (!error && data) {
+        return data.map((r) => ({
+          id: r.id,
+          pulseId: r.pulse_id,
+          explorerHash: r.explorer_hash,
+          signature: r.signature,
+          issuedAt: r.issued_at,
+          expiresAt: r.expires_at,
+          redeemedAt: r.redeemed_at ?? undefined,
+        }));
+      }
+    } catch {
+      // Fallback to memory store
+    }
+  }
+
+  return getMemoryStore().passes;
+}
+
 export async function getPassBySignature(signature: string): Promise<Pass | null> {
   const normalized = signature.trim().toUpperCase();
   const sb = getSupabaseClient();
