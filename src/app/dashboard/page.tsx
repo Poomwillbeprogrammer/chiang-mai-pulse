@@ -25,11 +25,14 @@ export default function DashboardPage() {
   const [osmPlaces, setOsmPlaces] = useState<OsmPlace[]>([]);
   const [session, setSession] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [apiWarning, setApiWarning] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState("");
   const [updatingHostId, setUpdatingHostId] = useState<string | null>(null);
   const [queueMessage, setQueueMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fetchMetrics = useCallback(async () => {
+    setRefreshing(true);
     try {
       const [mRes, pRes, oRes, meRes] = await Promise.all([
         fetch("/api/dashboard/metrics", { cache: "no-store" }),
@@ -37,26 +40,37 @@ export default function DashboardPage() {
         fetch("/api/places/chiangmai", { cache: "no-store" }),
         fetch("/api/auth/me", { cache: "no-store" }),
       ]);
+      const failed: string[] = [];
       if (mRes.ok) {
         const data = (await mRes.json()) as DashboardMetrics;
         setMetrics(data);
         setLastUpdated(new Date().toLocaleTimeString("th-TH"));
+      } else {
+        failed.push("metrics");
       }
       if (pRes.ok) {
         const pData = await pRes.json();
         setPulses(pData.pulses ?? []);
         setHosts(pData.hosts ?? []);
+      } else {
+        failed.push("pulses");
       }
       if (oRes.ok) {
         const oData = await oRes.json();
         setOsmPlaces(oData.places ?? []);
+      } else {
+        failed.push("places");
       }
       if (meRes.ok) {
         const meData = await meRes.json();
         setSession(meData.authenticated ? (meData.user as SessionUser) : null);
       }
+      setApiWarning(failed.length > 0 ? `ข้อมูลบางส่วนอัปเดตไม่สำเร็จ (${failed.join(", ")})` : null);
+    } catch {
+      setApiWarning("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่ออัปเดตข้อมูลล่าสุดได้");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -75,6 +89,9 @@ export default function DashboardPage() {
   }, [fetchMetrics]);
 
   async function handleToggleHostVerification(host: Host) {
+    if (host.verified && !window.confirm(`ยืนยันการระงับสิทธิ์ Verified ของ "${host.name}"?`)) {
+      return;
+    }
     setUpdatingHostId(host.id);
     setQueueMessage(null);
     try {
@@ -137,45 +154,51 @@ export default function DashboardPage() {
         <div>
           <h1 className="page-title">Painaidee_CNX แดชบอร์ดเรียลไทม์</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
-            แผนที่ PM2.5 เชียงใหม่แบบเรียลไทม์, ยอด Footfall จริง, ต้นทุน ≤ 100 THB/เดือน และระบบกำกับดูแล PDPA (รีเฟรชทุก 5 วินาที)
+            ภาพรวมสถานการณ์เชียงใหม่ ยอดเช็กอิน และความคุ้มค่าแบบเรียลไทม์
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <span className="mono muted" style={{ fontSize: "0.8rem" }}>
             อัปเดต {lastUpdated || "เมื่อสักครู่"}
           </span>
-          <button type="button" className="btn btn-outline btn-sm" onClick={fetchMetrics}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={fetchMetrics} disabled={refreshing}>
             <RefreshIcon />
-            <span>รีเฟรชทันที</span>
+            <span>{refreshing ? "กำลังรีเฟรช..." : "รีเฟรชทันที"}</span>
           </button>
         </div>
       </section>
 
+      {apiWarning && (
+        <div className="notice notice-crimson" style={{ marginTop: 0 }}>
+          {apiWarning}
+        </div>
+      )}
+
       {/* 4-Cell Ruled KPI Strip */}
-      <section className="kpi-strip" aria-label="Key Performance Indicators">
+      <section className="kpi-strip" aria-label="ตัวชี้วัดหลัก">
         <div className="kpi-cell">
           <div className="kpi-label">พิกัดลับที่เปิดรับอยู่</div>
           <div className="kpi-value num">{metrics.kpis.activePulses}</div>
-          <div className="kpi-sub">Verified Hosts: {metrics.kpis.verifiedHosts}</div>
+          <div className="kpi-sub">จุดในเชียงใหม่</div>
         </div>
         <div className="kpi-cell">
-          <div className="kpi-label">Passes Claimed</div>
+          <div className="kpi-label">Pass ที่ถูกขอรับ</div>
           <div className="kpi-value num">{metrics.kpis.passesClaimed}</div>
-          <div className="kpi-sub">HMAC-SHA256 Single-Use</div>
+          <div className="kpi-sub">สิทธิ์ใช้ได้ครั้งเดียว</div>
         </div>
         <div className="kpi-cell">
-          <div className="kpi-label">Passes Redeemed (Footfall)</div>
+          <div className="kpi-label">เช็กอินจริง (Footfall)</div>
           <div className="kpi-value num" style={{ color: "var(--jade)" }}>
             {metrics.kpis.passesRedeemed}
           </div>
-          <div className="kpi-sub num-sans">Conversion: {metrics.kpis.redemptionRatePct}%</div>
+          <div className="kpi-sub num-sans">อัตราใช้สิทธิ์: {metrics.kpis.redemptionRatePct}%</div>
         </div>
         <div className="kpi-cell">
-          <div className="kpi-label">Scams Blocked (Cyber)</div>
+          <div className="kpi-label">สกัดสแปม / ไม่ผ่านเกณฑ์</div>
           <div className="kpi-value num" style={{ color: "var(--terracotta)" }}>
             {metrics.kpis.scamsBlocked}
           </div>
-          <div className="kpi-sub">Verified Host + Anti-Scam</div>
+          <div className="kpi-sub">ระบบคัดกรองอัตโนมัติ</div>
         </div>
       </section>
 
@@ -191,18 +214,18 @@ export default function DashboardPage() {
       <div className="split-2">
         <section className="sheet sheet-pad">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-            <h2 className="section-title">Cost Meter (Twist C ≤ 100 THB/mo)</h2>
+            <h2 className="section-title">ต้นทุนระบบรายเดือน</h2>
             <span className="pill pill-jade mono">
-              {metrics.costMeter.costPerExplorerThb} THB / Explorer
+              {metrics.costMeter.costPerExplorerThb} THB / คน
             </span>
           </div>
 
           <div style={{ display: "flex", alignItems: "baseline", gap: "0.5rem", margin: "0.8rem 0 0.55rem" }}>
-            <span className="mono" style={{ fontSize: "2rem", fontWeight: 700 }}>
+            <span className="mono" style={{ fontSize: "2.1rem", fontWeight: 700 }}>
               {metrics.costMeter.estimatedMonthlyCostThb}
             </span>
-            <span className="mono muted" style={{ fontSize: "0.95rem" }}>
-              / {metrics.costMeter.monthlyBudgetThb} THB per month ({metrics.costMeter.explorerCount} Explorers)
+            <span className="mono muted" style={{ fontSize: "0.9rem" }}>
+              / {metrics.costMeter.monthlyBudgetThb} THB/เดือน ({metrics.costMeter.explorerCount} Explorers)
             </span>
           </div>
 
@@ -210,22 +233,27 @@ export default function DashboardPage() {
             <div className="meter-fill" style={{ transform: `scaleX(${budgetPct / 100})` }} />
           </div>
 
-          <table className="data-table" style={{ marginTop: "0.85rem" }}>
-            <tbody>
-              <tr>
-                <td style={{ paddingLeft: 0 }}>LINE Reply API (Free &amp; Unlimited)</td>
-                <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.lineReplyApiThb} THB</td>
-              </tr>
-              <tr>
-                <td style={{ paddingLeft: 0 }}>Vercel + Supabase Free Tier</td>
-                <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.vercelAndSupabaseThb} THB</td>
-              </tr>
-              <tr>
-                <td style={{ paddingLeft: 0 }}>Groq / Gemini AI + Open-Meteo + Traffic</td>
-                <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.geminiFlashLiteThb} THB</td>
-              </tr>
-            </tbody>
-          </table>
+          <details style={{ marginTop: "0.85rem" }}>
+            <summary className="muted" style={{ cursor: "pointer", fontSize: "0.82rem", fontWeight: 600 }}>
+              ดูรายละเอียดต้นทุนแยกตามบริการ
+            </summary>
+            <table className="data-table" style={{ marginTop: "0.55rem" }}>
+              <tbody>
+                <tr>
+                  <td style={{ paddingLeft: 0 }}>LINE Reply API</td>
+                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.lineReplyApiThb} THB</td>
+                </tr>
+                <tr>
+                  <td style={{ paddingLeft: 0 }}>Vercel + Supabase (Free Tier)</td>
+                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.vercelAndSupabaseThb} THB</td>
+                </tr>
+                <tr>
+                  <td style={{ paddingLeft: 0 }}>AI Ranking + Open-Meteo + Traffic</td>
+                  <td className="num-col" style={{ paddingRight: 0 }}>{metrics.costMeter.breakdown.geminiFlashLiteThb} THB</td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
         </section>
 
         {isAdmin ? (
@@ -234,10 +262,10 @@ export default function DashboardPage() {
               <div>
                 <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                   <ShieldCheckIcon />
-                  <span>PDPA &amp; Cyber Audit Log</span>
+                  <span>บันทึกความปลอดภัยและ PDPA</span>
                 </h2>
                 <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
-                  RAM-Only Lookups: <span className="mono">{metrics.pdpaAudit.ramOnlyLookups}</span>
+                  ประมวลผลพิกัดใน RAM แล้วลบทิ้งทันที: <span className="mono">{metrics.pdpaAudit.ramOnlyLookups}</span> ครั้ง
                 </div>
               </div>
 
@@ -250,10 +278,9 @@ export default function DashboardPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Event</th>
-                    <th>Explorer Hash</th>
-                    <th>GPS</th>
-                    <th className="num-col">Time</th>
+                    <th>เหตุการณ์</th>
+                    <th>รหัสผู้ใช้งาน (Hash)</th>
+                    <th className="num-col">เวลา</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -265,11 +292,6 @@ export default function DashboardPage() {
                         </span>
                       </td>
                       <td className="mono muted">{ev.explorerHash ?? "—"}</td>
-                      <td>
-                        <span className="pill pill-jade mono">
-                          {String(ev.gpsPersisted)}
-                        </span>
-                      </td>
                       <td className="num-col muted">
                         {new Date(ev.createdAt).toLocaleTimeString("th-TH")}
                       </td>
@@ -281,19 +303,13 @@ export default function DashboardPage() {
           </section>
         ) : (
           <section className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1rem" }}>
-            <div style={{ display: "grid", gap: "0.55rem" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap" }}>
-                <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                  <ShieldCheckIcon />
-                  <span>ส่วนกำกับดูแลเฉพาะ Admin</span>
-                </h2>
-                <span className="pill pill-jade mono">GPS Rows Stored: 0</span>
-              </div>
+            <div style={{ display: "grid", gap: "0.5rem" }}>
+              <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                <ShieldCheckIcon />
+                <span>ส่วนกำกับดูแลเฉพาะ Admin</span>
+              </h2>
               <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-                เข้าสู่ระบบ Admin เพื่อดู PDPA Audit Log และจัดการรับรอง Host
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
-                บันทึกเหตุการณ์ความปลอดภัย (Explorer Hash, Anti-Scam, Rate Limit) และคิวอนุมัติ Verified Host ถูกจำกัดสิทธิ์เฉพาะ Chiang Mai City Admin เท่านั้น
+                เข้าสู่ระบบ Admin เพื่อดูบันทึกความปลอดภัย PDPA และจัดการคิวรับรองร้านค้า
               </p>
             </div>
 
@@ -314,10 +330,10 @@ export default function DashboardPage() {
             <div>
               <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                 <StoreIcon />
-                <span>Admin Host Verification Queue ({hosts.length})</span>
+                <span>คิวรับรองร้านค้า (Host) ({hosts.length})</span>
               </h2>
               <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
-                อนุมัติหรือระงับสิทธิ์ Verified Host แบบเรียลไทม์ — มีผลต่อ Verified Host Gate ทันที
+                อนุมัติหรือระงับสิทธิ์ร้านค้าแบบเรียลไทม์
               </div>
             </div>
 
@@ -359,7 +375,7 @@ export default function DashboardPage() {
                     <tr key={host.id}>
                       <td>
                         <div style={{ fontWeight: 600 }}>{host.name}</div>
-                        <div className="mono muted" style={{ fontSize: "0.74rem" }}>{host.id}</div>
+                        <div className="mono muted" style={{ fontSize: "0.75rem" }}>{host.id}</div>
                       </td>
                       <td>{host.district}</td>
                       <td>
@@ -371,9 +387,9 @@ export default function DashboardPage() {
                         {host.verified ? (
                           <span className="pill pill-jade">Verified</span>
                         ) : host.verificationRequested ? (
-                          <span className="pill pill-amber">รอรับรอง (Requested)</span>
+                          <span className="pill pill-amber">รอรับรอง</span>
                         ) : (
-                          <span className="pill pill-crimson">Unverified</span>
+                          <span className="pill pill-crimson">ยังไม่รับรอง</span>
                         )}
                       </td>
                       <td className="num-col">

@@ -258,17 +258,17 @@ export default function ChiangMaiPmMap({
       const pinColor = p.setting === "indoor" ? "#0d7a5f" : "#c84b31";
       const crowd = computeClientCrowdForPulse(p, traffic);
       const crowdBadgeHtml = crowd
-        ? `<div style="font-size:12px;font-weight:700;color:${getCrowdColor(crowd.level)};margin-bottom:4px">คาดการณ์: ${escapeHtml(crowd.labelTh)} (${crowd.score}%)</div>`
+        ? `<div style="font-size:0.75rem;font-weight:700;color:${getCrowdColor(crowd.level)};margin-bottom:4px">คาดการณ์: ${escapeHtml(crowd.labelTh)} (${crowd.score}%)</div>`
         : "";
       const popupHtml = `
         <div style="font-family:system-ui,sans-serif;min-width:195px;line-height:1.45">
-          <div style="font-weight:700;font-size:13px;margin-bottom:4px">${escapeHtml(p.title)}</div>
-          <div style="font-size:12px;color:#464e5c;margin-bottom:4px">
+          <div style="font-weight:700;font-size:0.85rem;margin-bottom:4px">${escapeHtml(p.title)}</div>
+          <div style="font-size:0.75rem;color:#464e5c;margin-bottom:4px">
             ${escapeHtml(p.district)} • ${p.setting === "indoor" ? "ในร่ม (Indoor)" : "กลางแจ้ง"} • ${p.startsAt}-${p.endsAt}
           </div>
           ${crowdBadgeHtml}
-          <div style="font-size:12px;font-weight:600;color:#0d7a5f;margin-bottom:6px">${escapeHtml(p.passPerk)}</div>
-          ${p.googleMapsUrl ? `<a href="${escapeHtml(p.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>` : ""}
+          <div style="font-size:0.75rem;font-weight:600;color:#0d7a5f;margin-bottom:6px">${escapeHtml(p.passPerk)}</div>
+          ${p.googleMapsUrl ? `<a href="${escapeHtml(p.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>` : ""}
         </div>
       `;
       L.circleMarker([p.lat, p.lng], {
@@ -285,16 +285,16 @@ export default function ChiangMaiPmMap({
     for (const place of osmPlaces) {
       const popupHtml = `
         <div style="font-family:system-ui,sans-serif;min-width:170px;line-height:1.4">
-          <div style="font-size:11px;font-weight:700;color:#475569;text-transform:uppercase">OSM • ${escapeHtml(place.category)}</div>
-          <div style="font-weight:700;font-size:13px;margin:2px 0 6px">${escapeHtml(place.name)}</div>
-          <a href="${escapeHtml(place.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>
+          <div style="font-size:0.75rem;font-weight:700;color:#464e5c;text-transform:uppercase">OSM • ${escapeHtml(place.category)}</div>
+          <div style="font-weight:700;font-size:0.85rem;margin:2px 0 6px">${escapeHtml(place.name)}</div>
+          <a href="${escapeHtml(place.googleMapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem;color:#c84b31;font-weight:700">เปิดใน Google Maps ↗</a>
         </div>
       `;
       L.circleMarker([place.lat, place.lng], {
         radius: 4.5,
         color: "#ffffff",
         weight: 1.5,
-        fillColor: "#475569",
+        fillColor: "#464e5c",
         fillOpacity: 0.8,
       })
         .bindPopup(popupHtml)
@@ -387,46 +387,47 @@ export default function ChiangMaiPmMap({
             {mapMode === "pm25" ? <WindIcon /> : <ActivityIcon />}
             <span>
               {mapMode === "pm25"
-                ? "Live Chiang Mai PM2.5 Map & Dust Overlay"
-                : "Live Chiang Mai Crowd Density & Traffic Layer"}
+                ? "แผนที่ PM2.5 เชียงใหม่แบบเรียลไทม์"
+                : "แผนที่ความหนาแน่นรายย่านเชียงใหม่"}
             </span>
           </h2>
-          <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.84rem" }}>
+          <p className="muted" style={{ margin: "0.2rem 0 0", fontSize: "0.82rem" }}>
             {mapMode === "pm25"
-              ? `แผนที่ Open-Meteo PM2.5 รายย่านจริง + เอฟเฟกต์อนุภาคฝุ่นตามค่าความเข้มข้น และพิกัดลับทั้ง ${pulses.length} จุด`
-              : `ความหนาแน่นจราจรและคาดการณ์ความแออัดรายย่าน (Hybrid Traffic + Peak-Hour + Pass) ครอบคลุม ${trafficDistricts.length} ย่านในเชียงใหม่`}
+              ? `พิกัดลับ ${pulses.length} จุด • แตะวงสีหรือหมุดเพื่อดูรายละเอียด`
+              : `ครอบคลุม ${trafficDistricts.length} ย่าน • แตะวงสีหรือหมุดเพื่อดูรายละเอียด`}
           </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-          <div role="group" aria-label="Map layer mode" style={{ display: "inline-flex", gap: "0.3rem" }}>
+          <div role="group" aria-label="โหมดแผนที่" style={{ display: "inline-flex", gap: "0.3rem" }}>
             <button
               type="button"
               className={`chip ${mapMode === "pm25" ? "chip-ink-active" : ""}`}
               onClick={() => setMapMode("pm25")}
             >
-              โหมด PM2.5
+              PM2.5 รายย่าน
             </button>
             <button
               type="button"
               className={`chip ${mapMode === "crowd" ? "chip-ink-active" : ""}`}
               onClick={() => setMapMode("crowd")}
             >
-              โหมดความหนาแน่น (โล่ง/คึกคัก/หนาแน่น)
+              ความหนาแน่น
             </button>
           </div>
 
           {mapMode === "pm25" ? (
             <>
               <span className={effectivePm25 > 37.5 ? "pill pill-amber mono" : "pill pill-jade mono"}>
-                PM2.5: {effectivePm25} µg/m³ ({effectivePm25 > 37.5 ? "Indoor Boost ON" : "อากาศดี"})
+                {simulateHaze ? "จำลองฝุ่นสูง: " : "PM2.5: "}
+                {effectivePm25} µg/m³ ({effectivePm25 > 37.5 ? "แนะนำในร่ม" : "อากาศดี"})
               </span>
               <button
                 type="button"
                 className={`btn btn-sm ${simulateHaze ? "btn-primary" : "btn-outline"}`}
                 onClick={() => setSimulateHaze((prev) => !prev)}
               >
-                {simulateHaze ? "ปิดโหมดจำลองฝุ่นสูง" : "จำลองฝุ่นสูง (PM2.5 85 µg/m³)"}
+                {simulateHaze ? "ปิดจำลองฝุ่นสูง" : "จำลองฝุ่นสูง"}
               </button>
             </>
           ) : (
@@ -458,7 +459,7 @@ export default function ChiangMaiPmMap({
               key={d.district}
               className={`pill ${getCrowdPillClass(d.crowdLevel)} mono`}
             >
-              {d.district}: {d.currentSpeed} km/h · {getCrowdLabelTh(d.crowdLevel)} ({d.crowdScore}%)
+              {d.district}: {getCrowdLabelTh(d.crowdLevel)} ({d.crowdScore}%)
             </span>
           ))}
         </div>
@@ -471,20 +472,20 @@ export default function ChiangMaiPmMap({
 
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", fontSize: "0.78rem" }} className="muted">
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <span>● เขียว = พิกัดลับในร่ม (Verified)</span>
-          <span>● ส้มอิฐ = พิกัดลับกลางแจ้ง (Verified)</span>
-          <span>● เทา = ร้านค้าจริงจาก OpenStreetMap ({osmPlaces.length} จุด)</span>
+          <span>● เขียว = พิกัดลับในร่ม</span>
+          <span>● ส้มอิฐ = พิกัดลับกลางแจ้ง</span>
+          <span>● เทา = สถานที่จาก OpenStreetMap ({osmPlaces.length} จุด)</span>
           {mapMode === "pm25" ? (
-            <span>◯ วงสี = PM2.5 รายย่าน (Open-Meteo)</span>
+            <span>◯ วงสี = PM2.5 รายย่าน</span>
           ) : (
             <>
-              <span style={{ color: "#0d7a5f", fontWeight: 600 }}>◯ โล่ง (&lt;35%)</span>
-              <span style={{ color: "#b45309", fontWeight: 600 }}>◯ คึกคัก (35–70%)</span>
-              <span style={{ color: "#c84b31", fontWeight: 600 }}>◯ หนาแน่น (&gt;70%)</span>
+              <span style={{ color: "var(--jade)", fontWeight: 600 }}>◯ โล่ง (&lt;35%)</span>
+              <span style={{ color: "var(--amber)", fontWeight: 600 }}>◯ คึกคัก (35–70%)</span>
+              <span style={{ color: "var(--terracotta)", fontWeight: 600 }}>◯ หนาแน่น (&gt;70%)</span>
             </>
           )}
         </div>
-        <span>Source: {mapMode === "pm25" ? environment.source : traffic?.source ?? "Baseline Peak-Hour Model"}</span>
+        <span>ที่มา: {mapMode === "pm25" ? environment.source : traffic?.source ?? "Baseline Peak-Hour Model"}</span>
       </div>
     </section>
   );
