@@ -115,7 +115,7 @@ export async function listHosts(): Promise<Host[]> {
     try {
       const { data, error } = await sb.from("hosts").select("*").order("name");
       if (!error && data && data.length > 0) {
-        return data.map((r) => {
+        const sbHosts: Host[] = data.map((r) => {
           const memMatch = memHosts.find((h) => h.id === r.id);
           const resolvedPlan = (r.plan as SubscriptionPlan | undefined) ?? memMatch?.plan ?? "free";
           return {
@@ -143,6 +143,12 @@ export async function listHosts(): Promise<Host[]> {
                   : (memMatch?.planUpdatedAt ?? null),
           };
         });
+        const sbById = new Map(sbHosts.map((h) => [h.id, h]));
+        const memIds = new Set(memHosts.map((h) => h.id));
+        return [
+          ...memHosts.map((h) => sbById.get(h.id) ?? h),
+          ...sbHosts.filter((s) => !memIds.has(s.id)),
+        ];
       }
     } catch {
       // Fallback to in-memory store
@@ -249,33 +255,52 @@ export async function updateHostPlan(
 }
 
 export async function listPulses(): Promise<Pulse[]> {
+  const memPulses = getMemoryStore().pulses;
   const sb = getSupabaseClient();
   if (sb) {
     try {
       const { data, error } = await sb.from("pulses").select("*").order("created_at", { ascending: false });
       if (!error && data && data.length > 0) {
-        return data.map((r) => ({
-          id: r.id,
-          hostId: r.host_id,
-          title: r.title,
-          description: r.description,
-          category: r.category,
-          setting: r.setting,
-          lat: Number(r.lat),
-          lng: Number(r.lng),
-          district: r.district,
-          startsAt: r.starts_at,
-          endsAt: r.ends_at,
-          passPerk: r.pass_perk,
-          maxPasses: Number(r.max_passes),
-          claimedPasses: Number(r.claimed_passes),
-        }));
+        const memById = new Map(memPulses.map((p) => [p.id, p]));
+        const sbPulses: Pulse[] = data.map((r) => {
+          const memMatch = memById.get(r.id);
+          return {
+            id: r.id,
+            hostId: r.host_id,
+            title: r.title,
+            description: r.description,
+            category: r.category,
+            setting: r.setting,
+            lat: Number(r.lat),
+            lng: Number(r.lng),
+            district: r.district,
+            startsAt: r.starts_at,
+            endsAt: r.ends_at,
+            passPerk: r.pass_perk,
+            maxPasses: Number(r.max_passes),
+            claimedPasses: Number(r.claimed_passes),
+            imageUrl: r.image_url ?? memMatch?.imageUrl ?? `/images/cat-${r.category}.jpg`,
+            googleMapsUrl:
+              r.google_maps_url ??
+              memMatch?.googleMapsUrl ??
+              `https://www.google.com/maps/search/?api=1&query=${Number(r.lat)},${Number(r.lng)}`,
+            googleRating:
+              typeof r.google_rating === "number" ? r.google_rating : (memMatch?.googleRating ?? 4.8),
+            googleReviewCount:
+              typeof r.google_review_count === "number"
+                ? r.google_review_count
+                : memMatch?.googleReviewCount,
+            googleReviews: memMatch?.googleReviews,
+          };
+        });
+        const sbIds = new Set(sbPulses.map((p) => p.id));
+        return [...sbPulses, ...memPulses.filter((p) => !sbIds.has(p.id))];
       }
     } catch {
       // Fallback to in-memory store
     }
   }
-  return getMemoryStore().pulses;
+  return memPulses;
 }
 
 export async function getPulseById(id: string): Promise<Pulse | null> {
@@ -417,11 +442,11 @@ export async function issuePass(
     }
   }
 
+  const memPulse = store.pulses.find((p) => p.id === pulseId);
+  if (memPulse) {
+    memPulse.claimedPasses += 1;
+  }
   if (!persistedInDb) {
-    const memPulse = store.pulses.find((p) => p.id === pulseId);
-    if (memPulse) {
-      memPulse.claimedPasses += 1;
-    }
     store.passes.unshift(pass);
   }
 
@@ -439,12 +464,13 @@ export async function issuePass(
 }
 
 export async function listPasses(): Promise<Pass[]> {
+  const memPasses = getMemoryStore().passes;
   const sb = getSupabaseClient();
   if (sb) {
     try {
       const { data, error } = await sb.from("passes").select("*");
       if (!error && data) {
-        return data.map((r) => ({
+        const sbPasses: Pass[] = data.map((r) => ({
           id: r.id,
           pulseId: r.pulse_id,
           explorerHash: r.explorer_hash,
@@ -453,13 +479,15 @@ export async function listPasses(): Promise<Pass[]> {
           expiresAt: r.expires_at,
           redeemedAt: r.redeemed_at ?? undefined,
         }));
+        const sbIds = new Set(sbPasses.map((p) => p.id));
+        return [...sbPasses, ...memPasses.filter((p) => !sbIds.has(p.id))];
       }
     } catch {
       // Fallback to memory store
     }
   }
 
-  return getMemoryStore().passes;
+  return memPasses;
 }
 
 export async function getPassBySignature(signature: string): Promise<Pass | null> {
