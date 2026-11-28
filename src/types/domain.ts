@@ -41,3 +41,54 @@ export interface EnvironmentSnapshot {
   source: string;
   fetchedAt: string;
 }
+
+export type TelemetryEventType =
+  | "discovery_ram_only"
+  | "pass_claimed"
+  | "pass_redeemed"
+  | "scam_blocked"
+  | "rate_limited";
+
+export interface TelemetryEvent {
+  id: string;
+  eventType: TelemetryEventType;
+  explorerHash?: string;
+  pulseId?: string;
+  llmTokensEst: number;
+  gpsPersisted: false;
+  createdAt: string;
+}
+
+export interface RankedPulse {
+  pulse: Pulse;
+  distanceKm: number;
+  reasonTh: string;
+}
+
+export interface DashboardMetrics {
+  environment: EnvironmentSnapshot;
+  kpis: {
+    activePulses: number;
+    verifiedHosts: number;
+    passesClaimed: number;
+    passesRedeemed: number;
+    redemptionRatePct: number;
+    scamsBlocked: number;
+  };
+  costMeter: {
+    monthlyBudgetThb: number;
+    estimatedMonthlyCostThb: number;
+    explorerCount: number;
+    costPerExplorerThb: number;
+    breakdown: {
+      lineReplyApiThb: number;
+      vercelAndSupabaseThb: number;
+      geminiFlashLiteThb: number;
+    };
+  };
+  pdpaAudit: {
+    gpsRowsStored: 0;
+    ramOnlyLookups: number;
+    recentEvents: TelemetryEvent[];
+  };
+}

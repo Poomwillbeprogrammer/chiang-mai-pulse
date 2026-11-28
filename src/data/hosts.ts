@@ -1,0 +1,87 @@
+import { Host } from "@/types/domain";
+
+export const SEED_HOSTS: Host[] = [
+  {
+    id: "host-bkw",
+    name: "Baan Kang Wat Craft Collective",
+    verified: true,
+    district: "สุเทพ",
+    contactLineId: "@baankangwat",
+  },
+  {
+    id: "host-changmoi",
+    name: "Chang Moi Old Town Gallery",
+    verified: true,
+    district: "ช้างม่อย",
+    contactLineId: "@changmoigallery",
+  },
+  {
+    id: "host-cmu-music",
+    name: "Ang Kaew Indie Sessions",
+    verified: true,
+    district: "สุเทพ",
+    contactLineId: "@angkaewsessions",
+  },
+  {
+    id: "host-nimman-roast",
+    name: "Nimman Soi 9 Slow Bar",
+    verified: true,
+    district: "นิมมาน",
+    contactLineId: "@nimmanslowbar",
+  },
+  {
+    id: "host-oldcity-books",
+    name: "Tha Phae Indie Bookshop & Cafe",
+    verified: true,
+    district: "คูเมือง",
+    contactLineId: "@thaphaeindie",
+  },
+  {
+    id: "host-santitham-vinyl",
+    name: "Santitham Listening Room",
+    verified: true,
+    district: "สันติธรรม",
+    contactLineId: "@santithamvinyl",
+  },
+  {
+    id: "host-watket-tea",
+    name: "Wat Ket Heritage Tea House",
+    verified: true,
+    district: "วัดเกต",
+    contactLineId: "@watkettea",
+  },
+  {
+    id: "host-maerim-farm",
+    name: "Mae Rim Organic Makers",
+    verified: true,
+    district: "แม่ริม",
+    contactLineId: "@maerimmakers",
+  },
+  {
+    id: "host-kalm-art",
+    name: "Kalm Village Cultural Space",
+    verified: true,
+    district: "คูเมือง",
+    contactLineId: "@kalmvillage",
+  },
+  {
+    id: "host-ping-market",
+    name: "Jing Jai Weekend Farmers Group",
+    verified: true,
+    district: "ช้างม่อย",
+    contactLineId: "@jingjaicm",
+  },
+  {
+    id: "host-one-nimman",
+    name: "Nimman Acoustic Courtyard",
+    verified: true,
+    district: "นิมมาน",
+    contactLineId: "@nimmanjazz",
+  },
+  {
+    id: "host-unverified-demo",
+    name: "Unverified Pop-up Account (Demo Gate)",
+    verified: false,
+    district: "คูเมือง",
+  },
+];

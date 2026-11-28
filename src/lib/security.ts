@@ -49,14 +49,94 @@ export function verifyPassSignature(
   expiresAt: string,
   signature: string
 ): boolean {
-  const expected = signPass(pulseId, explorerHash, expiresAt);
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature.toUpperCase()));
+  const expectedBuf = Buffer.from(signPass(pulseId, explorerHash, expiresAt), "utf8");
+  const actualBuf = Buffer.from(signature.trim().toUpperCase(), "utf8");
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
 /**
- * Basic Anti-Scam filter for Host-submitted Pulse descriptions.
+ * LINE Webhook Signature Verification (HMAC-SHA256 base64):
+ * Bypassed ONLY when non-production and LINE_CHANNEL_SECRET is unset for local dev.
  */
-const SUSPICIOUS_PATTERNS = [/โอนเงินล่วงหน้า/i, /bit\.ly/i, /tinyurl/i, /line\.me\/ti\/p/i];
+export function verifyLineSignature(rawBody: string, signatureHeader: string | null): boolean {
+  const channelSecret = process.env.LINE_CHANNEL_SECRET;
+  if (!channelSecret) {
+    return process.env.NODE_ENV !== "production";
+  }
+  if (!signatureHeader) {
+    return false;
+  }
+
+  const expectedBase64 = crypto
+    .createHmac("sha256", channelSecret)
+    .update(rawBody)
+    .digest("base64");
+
+  const expectedBuf = Buffer.from(expectedBase64, "utf8");
+  const actualBuf = Buffer.from(signatureHeader.trim(), "utf8");
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+/**
+ * Sliding-window rate limiter in RAM keyed by explorerHash.
+ */
+const globalForRateLimit = globalThis as typeof globalThis & {
+  __cmpRateLimitMap?: Map<string, number[]>;
+};
+
+const rateLimitMap = globalForRateLimit.__cmpRateLimitMap ?? new Map<string, number[]>();
+globalForRateLimit.__cmpRateLimitMap = rateLimitMap;
+
+export function checkRateLimit(
+  key: string,
+  maxRequests = 5,
+  windowMs = 60 * 60 * 1000
+): { allowed: boolean; remaining: number; resetAt: number } {
+  const now = Date.now();
+  const windowStart = now - windowMs;
+  const timestamps = (rateLimitMap.get(key) ?? []).filter((ts) => ts > windowStart);
+
+  if (timestamps.length >= maxRequests) {
+    rateLimitMap.set(key, timestamps);
+    return {
+      allowed: false,
+      remaining: 0,
+      resetAt: timestamps[0] + windowMs,
+    };
+  }
+
+  timestamps.push(now);
+  rateLimitMap.set(key, timestamps);
+  return {
+    allowed: true,
+    remaining: Math.max(0, maxRequests - timestamps.length),
+    resetAt: timestamps[0] + windowMs,
+  };
+}
+
+/**
+ * Anti-Scam filter for Host-submitted Pulse content.
+ */
+const SUSPICIOUS_PATTERNS = [
+  /โอนเงินล่วงหน้า/i,
+  /โอนก่อน/i,
+  /มัดจำ/i,
+  /bit\.ly/i,
+  /tinyurl/i,
+  /line\.me\/ti\/p/i,
+  /แอดไลน์/i,
+  /wa\.me/i,
+  /t\.me/i,
+  /พนัน/i,
+  /กู้เงิน/i,
+  /ดอกเบี้ย/i,
+];
 
 export function hasSuspiciousContent(text: string): boolean {
   return SUSPICIOUS_PATTERNS.some((pattern) => pattern.test(text));

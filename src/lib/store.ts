@@ -1,0 +1,439 @@
+import crypto from "crypto";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { SEED_HOSTS } from "@/data/hosts";
+import { SAMPLE_PULSES } from "@/data/pulses";
+import { signPass } from "@/lib/security";
+import { Host, Pass, Pulse, TelemetryEvent, TelemetryEventType } from "@/types/domain";
+
+interface MemoryStore {
+  hosts: Host[];
+  pulses: Pulse[];
+  passes: Pass[];
+  telemetry: TelemetryEvent[];
+}
+
+const globalForStore = globalThis as typeof globalThis & {
+  __cmpStore?: MemoryStore;
+};
+
+function createInitialStore(): MemoryStore {
+  const now = Date.now();
+  const futureExpiry = new Date(now + 4 * 60 * 60 * 1000).toISOString();
+  const pastIssued = new Date(now - 25 * 60 * 1000).toISOString();
+  const pastRedeemed = new Date(now - 10 * 60 * 1000).toISOString();
+
+  const demoPass1Pulse = SAMPLE_PULSES[0];
+  const demoPass2Pulse = SAMPLE_PULSES[1];
+  const demoHash1 = "a1b2c3d4e5f60708";
+  const demoHash2 = "9988776655443322";
+
+  const seededPasses: Pass[] = [
+    {
+      id: "pass-seed-1",
+      pulseId: demoPass1Pulse.id,
+      explorerHash: demoHash1,
+      signature: signPass(demoPass1Pulse.id, demoHash1, futureExpiry),
+      issuedAt: pastIssued,
+      expiresAt: futureExpiry,
+      redeemedAt: pastRedeemed,
+    },
+    {
+      id: "pass-seed-2",
+      pulseId: demoPass2Pulse.id,
+      explorerHash: demoHash2,
+      signature: signPass(demoPass2Pulse.id, demoHash2, futureExpiry),
+      issuedAt: pastIssued,
+      expiresAt: futureExpiry,
+    },
+  ];
+
+  const seededTelemetry: TelemetryEvent[] = [
+    {
+      id: "tel-seed-1",
+      eventType: "discovery_ram_only",
+      explorerHash: demoHash1,
+      llmTokensEst: 320,
+      gpsPersisted: false,
+      createdAt: new Date(now - 30 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "tel-seed-2",
+      eventType: "pass_claimed",
+      explorerHash: demoHash1,
+      pulseId: demoPass1Pulse.id,
+      llmTokensEst: 0,
+      gpsPersisted: false,
+      createdAt: pastIssued,
+    },
+    {
+      id: "tel-seed-3",
+      eventType: "pass_redeemed",
+      explorerHash: demoHash1,
+      pulseId: demoPass1Pulse.id,
+      llmTokensEst: 0,
+      gpsPersisted: false,
+      createdAt: pastRedeemed,
+    },
+  ];
+
+  return {
+    hosts: SEED_HOSTS.map((h) => ({ ...h })),
+    pulses: SAMPLE_PULSES.map((p) => ({ ...p })),
+    passes: seededPasses,
+    telemetry: seededTelemetry,
+  };
+}
+
+function getMemoryStore(): MemoryStore {
+  if (!globalForStore.__cmpStore) {
+    globalForStore.__cmpStore = createInitialStore();
+  }
+  return globalForStore.__cmpStore;
+}
+
+function getSupabaseClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+export async function listHosts(): Promise<Host[]> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb.from("hosts").select("*").order("name");
+      if (!error && data && data.length > 0) {
+        return data.map((r) => ({
+          id: r.id,
+          name: r.name,
+          verified: Boolean(r.verified),
+          district: r.district,
+          contactLineId: r.contact_line_id ?? undefined,
+        }));
+      }
+    } catch {
+      // Fallback to in-memory store
+    }
+  }
+  return getMemoryStore().hosts;
+}
+
+export async function getHostById(id: string): Promise<Host | null> {
+  const hosts = await listHosts();
+  return hosts.find((h) => h.id === id) ?? null;
+}
+
+export async function listPulses(): Promise<Pulse[]> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb.from("pulses").select("*").order("created_at", { ascending: false });
+      if (!error && data && data.length > 0) {
+        return data.map((r) => ({
+          id: r.id,
+          hostId: r.host_id,
+          title: r.title,
+          description: r.description,
+          category: r.category,
+          setting: r.setting,
+          lat: Number(r.lat),
+          lng: Number(r.lng),
+          district: r.district,
+          startsAt: r.starts_at,
+          endsAt: r.ends_at,
+          passPerk: r.pass_perk,
+          maxPasses: Number(r.max_passes),
+          claimedPasses: Number(r.claimed_passes),
+        }));
+      }
+    } catch {
+      // Fallback to in-memory store
+    }
+  }
+  return getMemoryStore().pulses;
+}
+
+export async function getPulseById(id: string): Promise<Pulse | null> {
+  const pulses = await listPulses();
+  return pulses.find((p) => p.id === id) ?? null;
+}
+
+export type CreatePulseInput = Omit<Pulse, "id" | "claimedPasses">;
+
+export async function createPulse(input: CreatePulseInput): Promise<Pulse> {
+  const pulse: Pulse = {
+    ...input,
+    id: `pulse-${crypto.randomUUID().slice(0, 8)}`,
+    claimedPasses: 0,
+  };
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { error } = await sb.from("pulses").insert({
+        id: pulse.id,
+        host_id: pulse.hostId,
+        title: pulse.title,
+        description: pulse.description,
+        category: pulse.category,
+        setting: pulse.setting,
+        lat: pulse.lat,
+        lng: pulse.lng,
+        district: pulse.district,
+        starts_at: pulse.startsAt,
+        ends_at: pulse.endsAt,
+        pass_perk: pulse.passPerk,
+        max_passes: pulse.maxPasses,
+        claimed_passes: 0,
+      });
+      if (!error) return pulse;
+    } catch {
+      // Fallback to in-memory store
+    }
+  }
+
+  getMemoryStore().pulses.unshift(pulse);
+  return pulse;
+}
+
+export async function issuePass(
+  pulseId: string,
+  explorerHash: string,
+  ttlHours = 4
+): Promise<{ pass: Pass; pulse: Pulse } | { error: string; status: number }> {
+  const store = getMemoryStore();
+  const pulse = await getPulseById(pulseId);
+  if (!pulse) {
+    return { error: "ไม่พบ Pulse ที่เลือก", status: 404 };
+  }
+  if (pulse.claimedPasses >= pulse.maxPasses) {
+    return { error: "สิทธิ์ Pass ของกิจกรรมนี้ถูกจองครบแล้ว", status: 409 };
+  }
+
+  const issuedAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000).toISOString();
+  const signature = signPass(pulseId, explorerHash, expiresAt);
+
+  const pass: Pass = {
+    id: `pass-${crypto.randomUUID().slice(0, 8)}`,
+    pulseId,
+    explorerHash,
+    signature,
+    issuedAt,
+    expiresAt,
+  };
+
+  const sb = getSupabaseClient();
+  let persistedInDb = false;
+  if (sb) {
+    try {
+      const { error: passErr } = await sb.from("passes").insert({
+        id: pass.id,
+        pulse_id: pass.pulseId,
+        explorer_hash: pass.explorerHash,
+        signature: pass.signature,
+        issued_at: pass.issuedAt,
+        expires_at: pass.expiresAt,
+      });
+      if (!passErr) {
+        await sb
+          .from("pulses")
+          .update({ claimed_passes: pulse.claimedPasses + 1 })
+          .eq("id", pulseId);
+        persistedInDb = true;
+      }
+    } catch {
+      persistedInDb = false;
+    }
+  }
+
+  if (!persistedInDb) {
+    const memPulse = store.pulses.find((p) => p.id === pulseId);
+    if (memPulse) {
+      memPulse.claimedPasses += 1;
+    }
+    store.passes.unshift(pass);
+  }
+
+  await logTelemetry({
+    eventType: "pass_claimed",
+    explorerHash,
+    pulseId,
+    llmTokensEst: 0,
+  });
+
+  return {
+    pass,
+    pulse: { ...pulse, claimedPasses: pulse.claimedPasses + 1 },
+  };
+}
+
+export async function getPassBySignature(signature: string): Promise<Pass | null> {
+  const normalized = signature.trim().toUpperCase();
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from("passes")
+        .select("*")
+        .eq("signature", normalized)
+        .maybeSingle();
+      if (!error && data) {
+        return {
+          id: data.id,
+          pulseId: data.pulse_id,
+          explorerHash: data.explorer_hash,
+          signature: data.signature,
+          issuedAt: data.issued_at,
+          expiresAt: data.expires_at,
+          redeemedAt: data.redeemed_at ?? undefined,
+        };
+      }
+    } catch {
+      // Fallback to in-memory store
+    }
+  }
+
+  return getMemoryStore().passes.find((p) => p.signature.toUpperCase() === normalized) ?? null;
+}
+
+export async function redeemPass(signature: string): Promise<Pass | null> {
+  const normalized = signature.trim().toUpperCase();
+  const redeemedAt = new Date().toISOString();
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from("passes")
+        .update({ redeemed_at: redeemedAt })
+        .eq("signature", normalized)
+        .is("redeemed_at", null)
+        .select("*")
+        .maybeSingle();
+      if (!error && data) {
+        const redeemed: Pass = {
+          id: data.id,
+          pulseId: data.pulse_id,
+          explorerHash: data.explorer_hash,
+          signature: data.signature,
+          issuedAt: data.issued_at,
+          expiresAt: data.expires_at,
+          redeemedAt: data.redeemed_at ?? redeemedAt,
+        };
+        await logTelemetry({
+          eventType: "pass_redeemed",
+          explorerHash: redeemed.explorerHash,
+          pulseId: redeemed.pulseId,
+          llmTokensEst: 0,
+        });
+        return redeemed;
+      }
+    } catch {
+      // Fallback to in-memory store
+    }
+  }
+
+  const pass = getMemoryStore().passes.find((p) => p.signature.toUpperCase() === normalized);
+  if (!pass || pass.redeemedAt) return null;
+  pass.redeemedAt = redeemedAt;
+
+  await logTelemetry({
+    eventType: "pass_redeemed",
+    explorerHash: pass.explorerHash,
+    pulseId: pass.pulseId,
+    llmTokensEst: 0,
+  });
+
+  return pass;
+}
+
+export async function logTelemetry(input: {
+  eventType: TelemetryEventType;
+  explorerHash?: string;
+  pulseId?: string;
+  llmTokensEst?: number;
+}): Promise<TelemetryEvent> {
+  // PDPA invariant: GPS coordinates are NEVER persisted
+  const event: TelemetryEvent = {
+    id: `tel-${crypto.randomUUID().slice(0, 8)}`,
+    eventType: input.eventType,
+    explorerHash: input.explorerHash,
+    pulseId: input.pulseId,
+    llmTokensEst: input.llmTokensEst ?? 0,
+    gpsPersisted: false,
+    createdAt: new Date().toISOString(),
+  };
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      await sb.from("telemetry_events").insert({
+        event_type: event.eventType,
+        explorer_hash: event.explorerHash ?? null,
+        pulse_id: event.pulseId ?? null,
+        llm_tokens_est: event.llmTokensEst,
+        gps_persisted: false,
+      });
+    } catch {
+      // Ignore DB telemetry error and still record in memory
+    }
+  }
+
+  getMemoryStore().telemetry.unshift(event);
+  if (getMemoryStore().telemetry.length > 200) {
+    getMemoryStore().telemetry.length = 200;
+  }
+  return event;
+}
+
+export async function listTelemetry(limit = 15): Promise<TelemetryEvent[]> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data, error } = await sb
+        .from("telemetry_events")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (!error && data && data.length > 0) {
+        return data.map((r) => ({
+          id: String(r.id),
+          eventType: r.event_type,
+          explorerHash: r.explorer_hash ?? undefined,
+          pulseId: r.pulse_id ?? undefined,
+          llmTokensEst: Number(r.llm_tokens_est ?? 0),
+          gpsPersisted: false,
+          createdAt: r.created_at,
+        }));
+      }
+    } catch {
+      // Fallback
+    }
+  }
+  return getMemoryStore().telemetry.slice(0, limit);
+}
+
+export async function getStoreStats(): Promise<{
+  passesIssuedCount: number;
+  passesRedeemedCount: number;
+  scamsBlockedCount: number;
+  ramOnlyLookupsCount: number;
+  totalLlmTokens: number;
+}> {
+  const store = getMemoryStore();
+  const passes = store.passes;
+  const telemetry = store.telemetry;
+
+  return {
+    passesIssuedCount: Math.max(
+      passes.length,
+      store.pulses.reduce((sum, p) => sum + p.claimedPasses, 0)
+    ),
+    passesRedeemedCount: passes.filter((p) => Boolean(p.redeemedAt)).length,
+    scamsBlockedCount: telemetry.filter((t) => t.eventType === "scam_blocked").length,
+    ramOnlyLookupsCount: telemetry.filter((t) => t.eventType === "discovery_ram_only").length,
+    totalLlmTokens: telemetry.reduce((sum, t) => sum + t.llmTokensEst, 0),
+  };
+}

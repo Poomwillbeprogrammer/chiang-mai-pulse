@@ -1,8 +1,26 @@
 import type { Metadata } from "next";
+import { Anuphan, JetBrains_Mono } from "next/font/google";
+import { TopNav } from "@/components/TopNav";
+import "./globals.css";
+
+const anuphan = Anuphan({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "Chiang Mai Pulse",
-  description: "Hyper-local Smart City discovery & footfall platform for Chiang Mai",
+  title: "Chiang Mai Pulse — Smart City Discovery & Footfall",
+  description:
+    "Hyper-local Smart City discovery & footfall platform for Chiang Mai via LINE OA + Live PM2.5 + PDPA Zero-GPS",
 };
 
 export default function RootLayout({
@@ -11,9 +29,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th">
-      <body style={{ fontFamily: "system-ui, sans-serif", margin: 0, padding: "2rem", background: "#0b1020", color: "#f8fafc" }}>
-        {children}
+    <html lang="th" className={`${anuphan.variable} ${jetbrainsMono.variable}`}>
+      <body>
+        <TopNav />
+        <main className="container">{children}</main>
       </body>
     </html>
   );

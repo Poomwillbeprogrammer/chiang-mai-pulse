@@ -1,39 +1,72 @@
+import Link from "next/link";
+import { ExplorerLedger } from "@/components/ExplorerLedger";
+import { ActivityIcon, ShieldCheckIcon, StoreIcon, WindIcon } from "@/components/Icons";
+import { InstantPassDesk } from "@/components/InstantPassDesk";
 import { getChiangMaiEnvironment } from "@/lib/environment";
-import { SAMPLE_PULSES } from "@/data/pulses";
+import { listPulses } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const env = await getChiangMaiEnvironment();
+  const [env, pulses] = await Promise.all([getChiangMaiEnvironment(), listPulses()]);
 
   return (
-    <main style={{ maxWidth: 800, margin: "0 auto" }}>
-      <h1>Chiang Mai Pulse</h1>
-      <p style={{ color: "#94a3b8" }}>
-        Smart City Discovery & Footfall Platform — LINE OA + Real Chiang Mai Data + ≤ 100 THB/mo
-      </p>
+    <div style={{ display: "grid", gap: "1.75rem" }}>
+      <section className="split-hero">
+        <div className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1.25rem" }}>
+          <div>
+            <h1 className="page-title">Chiang Mai Pulse</h1>
+            <p className="lead">
+              ค้นหากิจกรรมท้องถิ่นและพื้นที่ลับในเชียงใหม่ผ่าน <strong>LINE OA</strong> โดยไม่ต้องติดตั้งแอป
+              จับคู่แบบเรียลไทม์ด้วย AI ตามค่า <strong>PM2.5</strong> จริง และคำนวณระยะทางใน RAM เท่านั้น
+            </p>
+          </div>
 
-      <section style={{ padding: "1rem", borderRadius: 12, background: "#1e293b", marginTop: "1.5rem" }}>
-        <h2 style={{ marginTop: 0 }}>Live Environment Snapshot</h2>
-        <p>
-          <strong>PM2.5:</strong> {env.pm25} µg/m³ ({env.aqiCategory}) —{" "}
-          {env.recommendIndoor ? "แนะนำกิจกรรมในร่ม (Indoor)" : "อากาศดี เที่ยวได้ทั้งในร่ม/กลางแจ้ง"}
-        </p>
-        <small style={{ color: "#94a3b8" }}>Source: {env.source}</small>
-      </section>
-
-      <section style={{ marginTop: "1.5rem" }}>
-        <h2>Active Pulses ({SAMPLE_PULSES.length})</h2>
-        <div style={{ display: "grid", gap: "1rem" }}>
-          {SAMPLE_PULSES.map((pulse) => (
-            <div key={pulse.id} style={{ padding: "1rem", borderRadius: 12, background: "#1e293b" }}>
-              <h3 style={{ margin: "0 0 0.25rem 0" }}>{pulse.title}</h3>
-              <p style={{ margin: "0 0 0.5rem 0", color: "#cbd5e1" }}>{pulse.description}</p>
-              <small style={{ color: "#38bdf8" }}>
-                {pulse.district} • {pulse.setting.toUpperCase()} • {pulse.startsAt}-{pulse.endsAt} • Pass: {pulse.passPerk}
-              </small>
+          <div style={{ display: "grid", gap: "0.75rem", padding: "0.95rem 1rem", background: "var(--bg)", border: "1px solid var(--rule)", borderRadius: "6px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontWeight: 700, fontSize: "0.88rem" }}>
+                <WindIcon />
+                <span>Environment Snapshot • เชียงใหม่</span>
+              </span>
+              <span className={env.recommendIndoor ? "pill pill-amber" : "pill pill-jade"}>
+                {env.recommendIndoor ? "PM2.5 สูง • แนะนำในร่ม" : "อากาศดี • เที่ยวได้ทุกโซน"}
+              </span>
             </div>
-          ))}
+
+            <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
+              <span className="mono" style={{ fontSize: "1.75rem", fontWeight: 700 }}>
+                {env.pm25} µg/m³
+              </span>
+              <span className="muted" style={{ fontSize: "0.8rem" }}>
+                {env.source} (15-min cache)
+              </span>
+            </div>
+
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+              <span className="pill pill-jade">
+                <ShieldCheckIcon width={13} height={13} />
+                <span>PDPA: Zero GPS Storage</span>
+              </span>
+              <span className="pill">งบดำเนินการ ≤ 100 THB / 100 Explorers</span>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
+            <Link href="/host" className="btn btn-outline">
+              <StoreIcon />
+              <span>เปิด Host Portal (เช็กอิน / สร้าง Pulse)</span>
+            </Link>
+            <Link href="/dashboard" className="btn btn-outline">
+              <ActivityIcon />
+              <span>เปิด Live Dashboard</span>
+            </Link>
+          </div>
         </div>
+
+        <InstantPassDesk pulses={pulses} />
       </section>
-    </main>
+
+      <ExplorerLedger pulses={pulses} recommendIndoor={env.recommendIndoor} />
+    </div>
   );
 }

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T04:56:00.000Z",
+  "title": "Design System: Chiang Mai Pulse",
+  "extensions": {
+    "colorMeta": {
+      "terracotta-ink": {
+        "role": "primary",
+        "displayName": "Terracotta Ink",
+        "canonical": "#c84b31",
+        "tonalRamp": ["#3a120a", "#5f1f12", "#842d1a", "#a83b24", "#c84b31", "#dd735b", "#eeaa9a", "#fdf1ee"]
+      },
+      "jade-verified": {
+        "role": "secondary",
+        "displayName": "Jade Verified",
+        "canonical": "#0d7a5f",
+        "tonalRamp": ["#04261d", "#073e30", "#0a5c47", "#0d7a5f", "#27997c", "#5bb89f", "#9ed4c4", "#eaf5f1"]
+      },
+      "stone-paper": {
+        "role": "neutral",
+        "displayName": "Stone Paper",
+        "canonical": "#f5f3ee",
+        "tonalRamp": ["#14181f", "#464e5c", "#636b78", "#8c877a", "#b6ae9e", "#d8d2c6", "#ece8df", "#f5f3ee"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Page Title", "purpose": "Primary route headings." },
+      "headline": { "displayName": "Section Title", "purpose": "Ledger and panel headings." },
+      "body": { "displayName": "Body Copy", "purpose": "Thai/English descriptions and operational copy." },
+      "mono": { "displayName": "Tabular Telemetry", "purpose": "Pass codes, PM2.5 readings, quotas, and hashes." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Meter transform and hover state transitions (140-240ms)." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "960px" },
+      { "name": "sm", "value": "760px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action trigger in Terracotta Ink.",
+      "html": "<button class=\"ds-btn-primary\">ออกรหัส Pass ทดสอบ</button>",
+      "css": ".ds-btn-primary { background: #c84b31; color: #ffffff; border: 1px solid transparent; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: background-color 160ms ease; } .ds-btn-primary:hover { background: #a83b24; } .ds-btn-primary:focus-visible { outline: 2px solid #c84b31; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary control on Ledger Sheet.",
+      "html": "<button class=\"ds-btn-outline\">เปิด Host Portal</button>",
+      "css": ".ds-btn-outline { background: #ffffff; color: #14181f; border: 1px solid #b6ae9e; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: background-color 160ms ease; } .ds-btn-outline:hover { background: #ece8df; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "description": "District and indoor/outdoor filter toggle.",
+      "html": "<button class=\"ds-chip ds-chip-active\">นิมมาน</button>",
+      "css": ".ds-chip { padding: 5px 12px; border-radius: 5px; border: 1px solid #d8d2c6; background: #ffffff; color: #464e5c; font-size: 0.8rem; font-weight: 600; cursor: pointer; } .ds-chip-active { background: #14181f; border-color: #14181f; color: #ffffff; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "High-contrast daylight text input.",
+      "html": "<input class=\"ds-input\" placeholder=\"A1B2C3D4E5F6\" />",
+      "css": ".ds-input { width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid #b6ae9e; background: #ffffff; color: #14181f; font-size: 0.9rem; } .ds-input:focus { border-color: #c84b31; outline: 2px solid #c84b31; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ledger Sheet",
+      "kind": "card",
+      "refersTo": "sheet-container",
+      "description": "Flat 1px hairline sheet container.",
+      "html": "<section class=\"ds-sheet\">Chiang Mai Pulse Ledger</section>",
+      "css": ".ds-sheet { background: #ffffff; border: 1px solid #d8d2c6; border-radius: 8px; padding: 22px 24px; color: #14181f; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Lanna Field Guide & Civic Ledger",
+    "overview": "Chiang Mai Pulse is designed as a daylight civic instrument rather than a dark-mode software template. Built on warm stone-linen paper (#f5f3ee) and crisp white ruled sheets (#ffffff), it brings clarity to live Chiang Mai PM2.5 readings, district Pulse discovery, single-use Pass verification, and PDPA zero-GPS audit trails in any ambient lighting.",
+    "keyCharacteristics": [
+      "Daylight stone-paper ground with flat, high-contrast hairline boundaries.",
+      "Strict tabular monospace alignment for HMAC Pass codes, PM2.5 measurements, and audit logs.",
+      "State-only color coding: terracotta brick for primary actions, jade for verified/healthy states, amber for PM2.5 indoor advisories, crimson for security rejections.",
+      "Crisp 1.5px-stroke geometric SVG icons replacing emoji chrome."
+    ],
+    "rules": [
+      { "name": "The State-Only Color Rule", "body": "Saturated hues appear solely on primary actions and operational status badges (jade, amber, crimson), never as background decoration.", "section": "colors" },
+      { "name": "The No-Kicker Rule", "body": "Page titles (<h1>) stand on their own without eyebrow labels or category kickers above them.", "section": "typography" },
+      { "name": "The Zero-Shadow Rule", "body": "Never add ambient, glow, or hard-offset box shadows; separate planes with crisp 1px rules instead.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use font-variant-numeric: tabular-nums and JetBrains Mono on all Pass codes, PM2.5 readings, quotas, and timestamps.",
+      "Do keep inline feedback notices (notice-jade, notice-crimson) framed with a uniform 1px border.",
+      "Do use 1.5px–1.75px stroke inline SVG icons (src/components/Icons.tsx) for all UI affordances."
+    ],
+    "donts": [
+      "Don't place kickers or eyebrows above headings.",
+      "Don't use gradient fills, backdrop blur glass, or glowing shadows.",
+      "Don't use Unicode emojis as UI chrome or icon substitutes.",
+      "Don't add border-left or border-right stripes thicker than 1px on notices or cards."
+    ]
+  }
+}
