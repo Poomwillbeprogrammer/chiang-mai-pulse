@@ -39,7 +39,9 @@ export function computeDistanceKm(
  * Creates an HMAC-SHA256 signature for a single-use Pass.
  */
 export function signPass(pulseId: string, explorerHash: string, expiresAt: string): string {
-  const payload = `${pulseId}:${explorerHash}:${expiresAt}`;
+  const parsed = Date.parse(expiresAt);
+  const normalizedExpiry = Number.isNaN(parsed) ? expiresAt : new Date(parsed).toISOString();
+  const payload = `${pulseId}:${explorerHash}:${normalizedExpiry}`;
   return crypto.createHmac("sha256", SECRET).update(payload).digest("hex").slice(0, 12).toUpperCase();
 }
 
