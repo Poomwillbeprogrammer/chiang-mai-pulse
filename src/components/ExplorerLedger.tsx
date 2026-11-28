@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, TouchEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   ClockIcon,
@@ -248,6 +248,7 @@ export function ExplorerLedger({
   const [openReviews, setOpenReviews] = useState<Record<string, boolean>>({});
   const [activeSlide, setActiveSlide] = useState(0);
   const [carouselPaused, setCarouselPaused] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (spotlights.length <= 1 || carouselPaused) return;
@@ -266,6 +267,23 @@ export function ExplorerLedger({
   function stepSlide(delta: number) {
     if (spotlights.length <= 1) return;
     setActiveSlide((prev) => (prev + delta + spotlights.length) % spotlights.length);
+  }
+
+  function handleCarouselTouchStart(e: TouchEvent<HTMLDivElement>) {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+    setCarouselPaused(true);
+  }
+
+  function handleCarouselTouchEnd(e: TouchEvent<HTMLDivElement>) {
+    const startX = touchStartXRef.current;
+    touchStartXRef.current = null;
+    setCarouselPaused(false);
+    if (startX === null || spotlights.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX;
+    if (typeof endX !== "number") return;
+    const deltaX = endX - startX;
+    if (deltaX > 44) stepSlide(-1);
+    else if (deltaX < -44) stepSlide(1);
   }
 
   function scrollToPulseCard(pulseId: string) {
@@ -482,6 +500,8 @@ export function ExplorerLedger({
             onMouseLeave={() => setCarouselPaused(false)}
             onFocus={() => setCarouselPaused(true)}
             onBlur={() => setCarouselPaused(false)}
+            onTouchStart={handleCarouselTouchStart}
+            onTouchEnd={handleCarouselTouchEnd}
             aria-label="พิกัดลับแนะนำพิเศษ Hero Spotlight"
           >
             <img

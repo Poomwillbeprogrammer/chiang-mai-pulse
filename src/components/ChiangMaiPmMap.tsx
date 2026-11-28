@@ -440,7 +440,7 @@ export default function ChiangMaiPmMap({
 
       {/* District Chips */}
       {mapMode === "pm25" && districts.length > 0 && (
-        <div className="chip-row">
+        <div className="chip-row map-district-chips">
           {districts.map((d) => (
             <span
               key={d.district}
@@ -453,7 +453,7 @@ export default function ChiangMaiPmMap({
       )}
 
       {mapMode === "crowd" && trafficDistricts.length > 0 && (
-        <div className="chip-row">
+        <div className="chip-row map-district-chips">
           {trafficDistricts.map((d) => (
             <span
               key={d.district}

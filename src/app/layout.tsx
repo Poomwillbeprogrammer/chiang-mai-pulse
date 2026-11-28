@@ -1,7 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Anuphan, JetBrains_Mono } from "next/font/google";
 import { TopNav } from "@/components/TopNav";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 const anuphan = Anuphan({
   subsets: ["thai", "latin"],
