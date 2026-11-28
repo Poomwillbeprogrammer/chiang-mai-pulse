@@ -1,17 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rankPulses } from "@/lib/ai-matcher";
+import { buildLineTrip, parseExplorerIntent, rankPulses } from "@/lib/ai-matcher";
 import { getChiangMaiEnvironment } from "@/lib/environment";
 import {
   buildLocationQuickReply,
   buildPassConfirmationFlex,
   buildPulseCarouselFlex,
+  buildTripCarouselFlex,
 } from "@/lib/line-flex";
-import { checkRateLimit, hashExplorerId, verifyLineSignature } from "@/lib/security";
-import { issuePass, listPulses, logTelemetry } from "@/lib/store";
+import {
+  checkRateLimit,
+  computeDistanceKm,
+  hashExplorerId,
+  verifyLineSignature,
+} from "@/lib/security";
+import { issuePass, listHosts, listPulses, logTelemetry } from "@/lib/store";
+import { DistrictPm25, EnvironmentSnapshot } from "@/types/domain";
 
 const OLD_CITY_LAT = 18.7883;
 const OLD_CITY_LNG = 98.9853;
-const MOOD_KEYWORDS = ["กาแฟ", "คาเฟ่", "อาร์ต", "ศิลปะ", "ในร่ม", "กลางแจ้ง", "ดนตรี", "เวิร์กชอป", "ตลาด", "ธรรมชาติ"];
+const MOOD_KEYWORDS = [
+  "กาแฟ",
+  "คาเฟ่",
+  "อาร์ต",
+  "ศิลปะ",
+  "คราฟต์",
+  "ในร่ม",
+  "หลบฝุ่น",
+  "กลางแจ้ง",
+  "ดนตรี",
+  "เวิร์กชอป",
+  "ตลาด",
+  "ธรรมชาติ",
+  "จัดทริป",
+  "ทริป",
+];
+
+function findNearestDistrictInRam(
+  lat: number,
+  lng: number,
+  env: EnvironmentSnapshot
+): DistrictPm25 | null {
+  const districts = env.districts ?? [];
+  if (districts.length === 0) return null;
+
+  let nearest = districts[0];
+  let minDist = computeDistanceKm(lat, lng, nearest.lat, nearest.lng);
+
+  for (let i = 1; i < districts.length; i++) {
+    const candidate = districts[i];
+    const dist = computeDistanceKm(lat, lng, candidate.lat, candidate.lng);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = candidate;
+    }
+  }
+  return nearest;
+}
+
+async function buildHostPlanMap(): Promise<Record<string, string>> {
+  const hosts = await listHosts();
+  const planMap: Record<string, string> = {};
+  for (const host of hosts) {
+    const plan = (host as { plan?: string }).plan;
+    if (plan) {
+      planMap[host.id] = plan;
+    }
+  }
+  return planMap;
+}
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -38,8 +94,11 @@ export async function POST(req: NextRequest) {
     const source = (event.source as { userId?: string } | undefined) ?? {};
     const lineUserId = source.userId ?? "anonymous";
     const explorerHash = hashExplorerId(lineUserId);
-    const env = await getChiangMaiEnvironment();
-    const pulses = await listPulses();
+    const [env, pulses, hostPlans] = await Promise.all([
+      getChiangMaiEnvironment(),
+      listPulses(),
+      buildHostPlanMap(),
+    ]);
 
     if (event.type === "message") {
       const message = (event.message as Record<string, unknown> | undefined) ?? {};
@@ -48,12 +107,14 @@ export async function POST(req: NextRequest) {
       if (message.type === "location") {
         const lat = Number(message.latitude ?? OLD_CITY_LAT);
         const lng = Number(message.longitude ?? OLD_CITY_LNG);
+        const nearestDistrict = findNearestDistrictInRam(lat, lng, env);
 
         const { ranked, estimatedTokens } = await rankPulses({
           lat,
           lng,
           env,
           pulses,
+          hostPlans,
         });
 
         await logTelemetry({
@@ -66,30 +127,85 @@ export async function POST(req: NextRequest) {
           await replyLineMessages(replyToken, [
             {
               type: "text",
-              text: "ขออภัย ตอนนี้ยังไม่มี Pulse ที่เปิดรับสิทธิ์ใกล้คุณครับ ลองใหม่อีกครั้งนะ ✨",
+              text: "ขออภัย ตอนนี้ยังไม่มี Pulse ที่เปิดรับ Pass ใกล้คุณ ลองเลือกหมวดหมู่ด้านล่างแทนได้ครับ",
               quickReply,
             },
           ]);
           continue;
         }
 
-        const flex = buildPulseCarouselFlex(ranked, env);
-        await replyLineMessages(replyToken, [{ ...flex, quickReply }]);
+        const districtSummary = nearestDistrict
+          ? `ย่าน${nearestDistrict.district} ตอนนี้ PM2.5 ${nearestDistrict.pm25} µg/m³ (${nearestDistrict.recommendIndoor ? "แนะนำพื้นที่ในร่ม" : "อากาศดี"})`
+          : `เชียงใหม่ตอนนี้ PM2.5 ${env.pm25} µg/m³ (${env.recommendIndoor ? "แนะนำพื้นที่ในร่ม" : "อากาศดี"})`;
+
+        const flex = buildPulseCarouselFlex(ranked, env, hostPlans);
+        await replyLineMessages(replyToken, [
+          {
+            type: "text",
+            text: `${districtSummary}\nคัด ${ranked.length} Pulse ใกล้คุณใน RAM โดยไม่บันทึกพิกัด GPS`,
+          },
+          { ...flex, quickReply },
+        ]);
         continue;
       }
 
-      // Case 2: Text message (mood keyword search or welcome with location Quick Reply)
+      // Case 2: Text message (natural Thai intent -> Trip or ranked Pulses, else welcome)
       if (message.type === "text") {
         const text = String(message.text ?? "").trim();
-        const isMoodQuery = MOOD_KEYWORDS.some((kw) => text.toLowerCase().includes(kw));
+        const intent = await parseExplorerIntent(text);
+        const matchedDistrict = intent.district
+          ? env.districts?.find((d) => d.district === intent.district)
+          : undefined;
+        const anchorLat = matchedDistrict?.lat ?? OLD_CITY_LAT;
+        const anchorLng = matchedDistrict?.lng ?? OLD_CITY_LNG;
 
-        if (isMoodQuery) {
+        // 2a) Trip request (e.g. "จัดทริป 4 ชม.", "มีเวลา 2 ชม. แถวนิมมาน")
+        if (intent.durationHours) {
+          const trip = await buildLineTrip({
+            lat: anchorLat,
+            lng: anchorLng,
+            env,
+            durationHours: intent.durationHours,
+            pulses,
+            hostPlans,
+            query: text,
+          });
+
+          await logTelemetry({
+            eventType: "discovery_ram_only",
+            explorerHash,
+            llmTokensEst: trip.estimatedTokens,
+          });
+
+          if (trip.stops.length > 0) {
+            const tripFlex = buildTripCarouselFlex(trip, env);
+            await replyLineMessages(replyToken, [
+              {
+                type: "text",
+                text: `${trip.summaryTh}\nเลื่อนดูแต่ละจุดแล้วกดรับ Pass ฟรีได้เลย`,
+              },
+              { ...tripFlex, quickReply },
+            ]);
+            continue;
+          }
+        }
+
+        // 2b) Natural query or mood keyword search
+        const hasStructuredIntent = Boolean(
+          intent.district ||
+            intent.vibe ||
+            intent.preferIndoor !== undefined ||
+            MOOD_KEYWORDS.some((kw) => text.toLowerCase().includes(kw))
+        );
+
+        if (hasStructuredIntent) {
           const { ranked, estimatedTokens } = await rankPulses({
-            lat: OLD_CITY_LAT,
-            lng: OLD_CITY_LNG,
+            lat: anchorLat,
+            lng: anchorLng,
             env,
             query: text,
             pulses,
+            hostPlans,
           });
 
           await logTelemetry({
@@ -99,11 +215,14 @@ export async function POST(req: NextRequest) {
           });
 
           if (ranked.length > 0) {
-            const flex = buildPulseCarouselFlex(ranked, env);
+            const flex = buildPulseCarouselFlex(ranked, env, hostPlans);
+            const anchorLabel = matchedDistrict
+              ? `ย่าน${matchedDistrict.district} (PM2.5 ${matchedDistrict.pm25} µg/m³)`
+              : "คูเมือง (แชร์โลเคชันเพื่อคำนวณระยะทางจริง)";
             await replyLineMessages(replyToken, [
               {
                 type: "text",
-                text: `จัดให้สำหรับ "${text}" (อ้างอิงจากคูเมือง — กดแชร์โลเคชันเพื่อดูระยะทางจริงได้เลย!)`,
+                text: `คัดกิจกรรมสำหรับ "${text}" · อ้างอิง${anchorLabel}`,
               },
               { ...flex, quickReply },
             ]);
@@ -111,10 +230,11 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        // 2c) Default welcome message
         await replyLineMessages(replyToken, [
           {
             type: "text",
-            text: `สวัสดีครับ! เชียงใหม่ตอนนี้ PM2.5 = ${env.pm25} µg/m³ (${env.recommendIndoor ? "แนะนำกิจกรรมในร่ม" : "อากาศดี เที่ยวสบาย"})\nกดปุ่ม "📍 แชร์โลเคชันใกล้ตัว" ด้านล่างเพื่อรับ Pulse เด็ดๆ พร้อม Pass ฟรีได้เลยครับ ✨`,
+            text: `สวัสดีจาก Painaidee_CNX\nเชียงใหม่ตอนนี้ PM2.5 เฉลี่ย ${env.pm25} µg/m³ (${env.recommendIndoor ? "แนะนำพื้นที่ในร่ม" : "อากาศดีเหมาะเดินเที่ยว"})\n\nเลือก "แชร์โลเคชันใกล้ตัว" เพื่อดู Pulse ใกล้คุณ หรือพิมพ์เช่น "มีเวลา 4 ชม. แถวนิมมาน อยากนั่งคาเฟ่หลบฝุ่น"`,
             quickReply,
           },
         ]);
@@ -141,7 +261,7 @@ export async function POST(req: NextRequest) {
         await replyLineMessages(replyToken, [
           {
             type: "text",
-            text: "คุณขอรับ Pass ครบโควตาชั่วโมงนี้แล้ว (สูงสุด 5 สิทธิ์/ชม.) เพื่อป้องกันการกักตุนสิทธิ์ ลองใหม่ภายหลังนะครับ 🛡️",
+            text: "คุณขอรับ Pass ครบโควตาชั่วโมงนี้แล้ว (สูงสุด 5 สิทธิ์/ชม.) เพื่อป้องกันการกักตุนสิทธิ์ ลองใหม่ภายหลังครับ",
             quickReply,
           },
         ]);
@@ -191,7 +311,10 @@ async function replyLineMessages(replyToken: string, messages: Array<Record<stri
     const errText = await res.text();
     console.error("[LINE REPLY ERROR]", res.status, errText);
     // Fallback to plain text if Flex payload is rejected
-    const altText = messages.map((m) => String(m.altText ?? m.text ?? "")).filter(Boolean).join("\n");
+    const altText = messages
+      .map((m) => String(m.altText ?? m.text ?? ""))
+      .filter(Boolean)
+      .join("\n");
     if (altText && messages.some((m) => m.type === "flex")) {
       await fetch("https://api.line.me/v2/bot/message/reply", {
         method: "POST",

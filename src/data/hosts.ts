@@ -7,6 +7,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "สุเทพ",
     contactLineId: "@baankangwat",
+    plan: "city_partner",
   },
   {
     id: "host-changmoi",
@@ -14,6 +15,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "ช้างม่อย",
     contactLineId: "@changmoigallery",
+    plan: "pro",
   },
   {
     id: "host-cmu-music",
@@ -21,6 +23,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "สุเทพ",
     contactLineId: "@angkaewsessions",
+    plan: "pro",
   },
   {
     id: "host-nimman-roast",
@@ -28,6 +31,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "นิมมาน",
     contactLineId: "@nimmanslowbar",
+    plan: "free",
   },
   {
     id: "host-oldcity-books",
@@ -35,6 +39,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "คูเมือง",
     contactLineId: "@thaphaeindie",
+    plan: "free",
   },
   {
     id: "host-santitham-vinyl",
@@ -42,6 +47,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "สันติธรรม",
     contactLineId: "@santithamvinyl",
+    plan: "pro",
   },
   {
     id: "host-watket-tea",
@@ -49,6 +55,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "วัดเกต",
     contactLineId: "@watkettea",
+    plan: "pro",
   },
   {
     id: "host-maerim-farm",
@@ -56,6 +63,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "แม่ริม",
     contactLineId: "@maerimmakers",
+    plan: "city_partner",
   },
   {
     id: "host-kalm-art",
@@ -63,6 +71,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "คูเมือง",
     contactLineId: "@kalmvillage",
+    plan: "city_partner",
   },
   {
     id: "host-ping-market",
@@ -70,6 +79,7 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "ช้างม่อย",
     contactLineId: "@jingjaicm",
+    plan: "city_partner",
   },
   {
     id: "host-one-nimman",
@@ -77,11 +87,14 @@ export const SEED_HOSTS: Host[] = [
     verified: true,
     district: "นิมมาน",
     contactLineId: "@nimmanjazz",
+    plan: "pro",
   },
   {
     id: "host-unverified-demo",
     name: "Unverified Pop-up Account (Demo Gate)",
     verified: false,
     district: "คูเมือง",
+    plan: "free",
+    verificationRequested: true,
   },
 ];

@@ -27,3 +27,11 @@ _Avoid_: Weather data, sensor feed
 **Trip**:
 A time-boxed sequence of nearby Pulses curated for an Explorer's available duration, time window, and current Environment Snapshot.
 _Avoid_: Tour package, booking itinerary
+
+**Admin**:
+A platform operator who verifies Hosts, monitors city-wide PDPA audit logs, and manages system-wide Pulses.
+_Avoid_: Superuser, host
+
+**Subscription**:
+A Host's active service tier (`Free`, `Pro`, `City Partner`) that governs Pulse/Pass quotas and discovery priority.
+_Avoid_: Billing, membership

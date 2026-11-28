@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { SEED_HOSTS } from "@/data/hosts";
 import { SAMPLE_PULSES } from "@/data/pulses";
 import { signPass } from "@/lib/security";
-import { Host, Pass, Pulse, TelemetryEvent, TelemetryEventType } from "@/types/domain";
+import { Host, Pass, Pulse, SubscriptionPlan, TelemetryEvent, TelemetryEventType } from "@/types/domain";
 
 interface MemoryStore {
   hosts: Host[];
@@ -104,29 +104,113 @@ function getSupabaseClient(): SupabaseClient | null {
 }
 
 export async function listHosts(): Promise<Host[]> {
+  const memHosts = getMemoryStore().hosts;
   const sb = getSupabaseClient();
   if (sb) {
     try {
       const { data, error } = await sb.from("hosts").select("*").order("name");
       if (!error && data && data.length > 0) {
-        return data.map((r) => ({
-          id: r.id,
-          name: r.name,
-          verified: Boolean(r.verified),
-          district: r.district,
-          contactLineId: r.contact_line_id ?? undefined,
-        }));
+        return data.map((r) => {
+          const memMatch = memHosts.find((h) => h.id === r.id);
+          return {
+            id: r.id,
+            name: r.name,
+            verified: typeof r.verified === "boolean" ? r.verified : Boolean(memMatch?.verified),
+            district: r.district,
+            contactLineId: r.contact_line_id ?? memMatch?.contactLineId,
+            plan: (r.plan as SubscriptionPlan | undefined) ?? memMatch?.plan ?? "free",
+            verificationRequested:
+              typeof r.verification_requested === "boolean"
+                ? r.verification_requested
+                : Boolean(memMatch?.verificationRequested),
+          };
+        });
       }
     } catch {
       // Fallback to in-memory store
     }
   }
-  return getMemoryStore().hosts;
+  return memHosts;
 }
 
 export async function getHostById(id: string): Promise<Host | null> {
   const hosts = await listHosts();
   return hosts.find((h) => h.id === id) ?? null;
+}
+
+export async function updateHostVerification(
+  hostId: string,
+  verified: boolean
+): Promise<Host | null> {
+  const store = getMemoryStore();
+  const memHost = store.hosts.find((h) => h.id === hostId);
+  if (memHost) {
+    memHost.verified = verified;
+    if (verified) {
+      memHost.verificationRequested = false;
+    }
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      await sb
+        .from("hosts")
+        .update({ verified })
+        .eq("id", hostId);
+    } catch {
+      // Ignore Supabase errors; in-memory state already updated
+    }
+  }
+
+  return getHostById(hostId);
+}
+
+export async function requestHostVerification(hostId: string): Promise<Host | null> {
+  const store = getMemoryStore();
+  const memHost = store.hosts.find((h) => h.id === hostId);
+  if (memHost) {
+    memHost.verificationRequested = true;
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      await sb
+        .from("hosts")
+        .update({ verification_requested: true })
+        .eq("id", hostId);
+    } catch {
+      // Column may not exist in older Supabase schema; keep in-memory flag
+    }
+  }
+
+  return getHostById(hostId);
+}
+
+export async function updateHostPlan(
+  hostId: string,
+  plan: SubscriptionPlan
+): Promise<Host | null> {
+  const store = getMemoryStore();
+  const memHost = store.hosts.find((h) => h.id === hostId);
+  if (memHost) {
+    memHost.plan = plan;
+  }
+
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      await sb
+        .from("hosts")
+        .update({ plan })
+        .eq("id", hostId);
+    } catch {
+      // Column may not exist in older Supabase schema; keep in-memory plan
+    }
+  }
+
+  return getHostById(hostId);
 }
 
 export async function listPulses(): Promise<Pulse[]> {

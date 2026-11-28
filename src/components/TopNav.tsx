@@ -1,17 +1,54 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ActivityIcon, CompassIcon, StoreIcon } from "@/components/Icons";
-
-const NAV_ITEMS = [
-  { href: "/", label: "Explorer Pulses", icon: CompassIcon },
-  { href: "/host", label: "Host Portal", icon: StoreIcon },
-  { href: "/dashboard", label: "Live Dashboard", icon: ActivityIcon },
-];
+import { usePathname, useRouter } from "next/navigation";
+import { ActivityIcon, CompassIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
+import { SessionUser } from "@/types/domain";
 
 export function TopNav() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const loadSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setUser(data.authenticated ? (data.user as SessionUser) : null);
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSession();
+  }, [loadSession, pathname]);
+
+  useEffect(() => {
+    const handler = () => {
+      loadSession();
+    };
+    window.addEventListener("painaidee-auth-change", handler);
+    return () => window.removeEventListener("painaidee-auth-change", handler);
+  }, [loadSession]);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      window.dispatchEvent(new Event("painaidee-auth-change"));
+      if (pathname.startsWith("/host")) {
+        router.push("/");
+      }
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <header className="topbar">
@@ -24,20 +61,63 @@ export function TopNav() {
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
-            return (
+          <Link
+            href="/"
+            className={`nav-link ${pathname === "/" ? "nav-link-active" : ""}`}
+            aria-current={pathname === "/" ? "page" : undefined}
+          >
+            <CompassIcon width={15} height={15} />
+            <span>Explorer Pulses</span>
+          </Link>
+
+          <Link
+            href="/dashboard"
+            className={`nav-link ${pathname === "/dashboard" ? "nav-link-active" : ""}`}
+            aria-current={pathname === "/dashboard" ? "page" : undefined}
+          >
+            <ActivityIcon width={15} height={15} />
+            <span>Live Dashboard</span>
+          </Link>
+
+          {user ? (
+            <>
               <Link
-                key={href}
-                href={href}
-                className={`nav-link ${active ? "nav-link-active" : ""}`}
-                aria-current={active ? "page" : undefined}
+                href="/host"
+                className={`nav-link ${pathname === "/host" ? "nav-link-active" : ""}`}
+                aria-current={pathname === "/host" ? "page" : undefined}
               >
-                <Icon width={15} height={15} />
-                <span>{label}</span>
+                <StoreIcon width={15} height={15} />
+                <span>Host Portal</span>
               </Link>
-            );
-          })}
+
+              <span
+                className={`pill ${user.role === "admin" ? "pill-terracotta" : "pill-jade"}`}
+                style={{ marginLeft: "0.25rem" }}
+              >
+                <ShieldCheckIcon width={13} height={13} />
+                <span>{user.role === "admin" ? "Admin" : "Host"}: {user.username}</span>
+              </span>
+
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleLogout}
+                disabled={loggingOut}
+              >
+                {loggingOut ? "..." : "ออกจากระบบ"}
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className={`nav-link ${pathname === "/login" ? "nav-link-active" : ""}`}
+              style={{ borderColor: "var(--rule-strong)" }}
+              aria-current={pathname === "/login" ? "page" : undefined}
+            >
+              <StoreIcon width={15} height={15} />
+              <span>เข้าสู่ระบบ Host/Admin</span>
+            </Link>
+          )}
         </nav>
       </div>
     </header>

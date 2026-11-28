@@ -1,9 +1,22 @@
+export type UserRole = "explorer" | "host" | "admin";
+
+export type SubscriptionPlan = "free" | "pro" | "city_partner";
+
+export interface SessionUser {
+  role: "host" | "admin";
+  username: string;
+  displayName: string;
+  hostId?: string;
+}
+
 export interface Host {
   id: string;
   name: string;
   verified: boolean;
   district: string;
   contactLineId?: string;
+  plan?: SubscriptionPlan;
+  verificationRequested?: boolean;
 }
 
 export interface GoogleReview {

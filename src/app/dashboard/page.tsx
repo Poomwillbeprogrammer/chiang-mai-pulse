@@ -1,29 +1,41 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshIcon, ShieldCheckIcon } from "@/components/Icons";
+import { ArrowRightIcon, RefreshIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
 import type { OsmPlace } from "@/lib/osm-places";
-import { DashboardMetrics, Pulse } from "@/types/domain";
+import { DashboardMetrics, Host, Pulse, SessionUser } from "@/types/domain";
 
 const ChiangMaiPmMap = dynamic(() => import("@/components/ChiangMaiPmMap"), {
   ssr: false,
   loading: () => <div className="sheet sheet-pad">กำลังโหลดแผนที่ PM2.5 เชียงใหม่...</div>,
 });
 
+const PLAN_LABEL: Record<string, string> = {
+  free: "Free",
+  pro: "Pro",
+  city_partner: "City Partner",
+};
+
 export default function DashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [pulses, setPulses] = useState<Pulse[]>([]);
+  const [hosts, setHosts] = useState<Host[]>([]);
   const [osmPlaces, setOsmPlaces] = useState<OsmPlace[]>([]);
+  const [session, setSession] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState("");
+  const [updatingHostId, setUpdatingHostId] = useState<string | null>(null);
+  const [queueMessage, setQueueMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fetchMetrics = useCallback(async () => {
     try {
-      const [mRes, pRes, oRes] = await Promise.all([
+      const [mRes, pRes, oRes, meRes] = await Promise.all([
         fetch("/api/dashboard/metrics", { cache: "no-store" }),
         fetch("/api/pulses", { cache: "no-store" }),
         fetch("/api/places/chiangmai", { cache: "no-store" }),
+        fetch("/api/auth/me", { cache: "no-store" }),
       ]);
       if (mRes.ok) {
         const data = (await mRes.json()) as DashboardMetrics;
@@ -33,10 +45,15 @@ export default function DashboardPage() {
       if (pRes.ok) {
         const pData = await pRes.json();
         setPulses(pData.pulses ?? []);
+        setHosts(pData.hosts ?? []);
       }
       if (oRes.ok) {
         const oData = await oRes.json();
         setOsmPlaces(oData.places ?? []);
+      }
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        setSession(meData.authenticated ? (meData.user as SessionUser) : null);
       }
     } finally {
       setLoading(false);
@@ -48,6 +65,44 @@ export default function DashboardPage() {
     const timer = setInterval(fetchMetrics, 5000);
     return () => clearInterval(timer);
   }, [fetchMetrics]);
+
+  useEffect(() => {
+    const handler = () => {
+      fetchMetrics();
+    };
+    window.addEventListener("painaidee-auth-change", handler);
+    return () => window.removeEventListener("painaidee-auth-change", handler);
+  }, [fetchMetrics]);
+
+  async function handleToggleHostVerification(host: Host) {
+    setUpdatingHostId(host.id);
+    setQueueMessage(null);
+    try {
+      const nextVerified = !host.verified;
+      const res = await fetch("/api/hosts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hostId: host.id, verified: nextVerified }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setQueueMessage({ ok: false, text: data.error ?? "ไม่สามารถอัปเดตสถานะ Host ได้" });
+        return;
+      }
+      setHosts((prev) => prev.map((h) => (h.id === host.id ? (data.host as Host) : h)));
+      setQueueMessage({
+        ok: true,
+        text: nextVerified
+          ? `อนุมัติ Verified ให้ "${host.name}" เรียบร้อยแล้ว`
+          : `ระงับสิทธิ์ Verified ของ "${host.name}" เรียบร้อยแล้ว`,
+      });
+      fetchMetrics();
+    } catch {
+      setQueueMessage({ ok: false, text: "ไม่สามารถเชื่อมต่อ API ได้" });
+    } finally {
+      setUpdatingHostId(null);
+    }
+  }
 
   if (loading && !metrics) {
     return <div className="sheet sheet-pad">กำลังโหลด Painaidee_CNX Live Dashboard...</div>;
@@ -62,13 +117,27 @@ export default function DashboardPage() {
     Math.round((metrics.costMeter.estimatedMonthlyCostThb / metrics.costMeter.monthlyBudgetThb) * 100)
   );
 
+  const isAdmin = session?.role === "admin";
+
+  const sortedHosts = [...hosts].sort((a, b) => {
+    const score = (h: Host) => {
+      if (!h.verified && h.verificationRequested) return 0;
+      if (!h.verified) return 1;
+      return 2;
+    };
+    const diff = score(a) - score(b);
+    return diff !== 0 ? diff : a.name.localeCompare(b.name);
+  });
+
+  const pendingVerificationCount = hosts.filter((h) => !h.verified && h.verificationRequested).length;
+
   return (
     <div style={{ display: "grid", gap: "1.35rem" }}>
       <section style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "1rem", borderBottom: "1px solid var(--rule)", paddingBottom: "1rem" }}>
         <div>
           <h1 className="page-title">Painaidee_CNX Live Dashboard</h1>
           <p className="lead" style={{ marginTop: "0.35rem" }}>
-            แผนที่ PM2.5 เชียงใหม่แบบเรียลไทม์, ยอด Footfall จริง, ต้นทุน ≤ 100 THB/เดือน และ PDPA Zero-GPS Audit (รีเฟรชทุก 5 วินาที)
+            แผนที่ PM2.5 เชียงใหม่แบบเรียลไทม์, ยอด Footfall จริง, ต้นทุน ≤ 100 THB/เดือน และระบบกำกับดูแล PDPA (รีเฟรชทุก 5 วินาที)
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
@@ -113,7 +182,7 @@ export default function DashboardPage() {
       {/* Hero Map: Live Chiang Mai PM2.5 Map + Dust Particle Canvas */}
       <ChiangMaiPmMap environment={metrics.environment} pulses={pulses} osmPlaces={osmPlaces} />
 
-      {/* Bottom 2-Column Row: Cost Meter & PDPA Audit Log */}
+      {/* Bottom 2-Column Row: Cost Meter & PDPA Audit Log (Admin-only) */}
       <div className="split-2">
         <section className="sheet sheet-pad">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
@@ -154,57 +223,176 @@ export default function DashboardPage() {
           </table>
         </section>
 
+        {isAdmin ? (
+          <section className="ledger">
+            <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
+              <div>
+                <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <ShieldCheckIcon />
+                  <span>PDPA &amp; Cyber Audit Log</span>
+                </h2>
+                <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
+                  RAM-Only Lookups: <span className="mono">{metrics.pdpaAudit.ramOnlyLookups}</span>
+                </div>
+              </div>
+
+              <span className="pill pill-jade mono" style={{ fontSize: "0.82rem", padding: "0.3rem 0.65rem" }}>
+                GPS Rows Stored: {metrics.pdpaAudit.gpsRowsStored}
+              </span>
+            </div>
+
+            <div style={{ overflowX: "auto" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Explorer Hash</th>
+                    <th>GPS</th>
+                    <th className="num-col">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metrics.pdpaAudit.recentEvents.slice(0, 6).map((ev) => (
+                    <tr key={ev.id}>
+                      <td>
+                        <span className={ev.eventType === "scam_blocked" || ev.eventType === "rate_limited" ? "pill pill-crimson" : "pill"}>
+                          {ev.eventType}
+                        </span>
+                      </td>
+                      <td className="mono muted">{ev.explorerHash ?? "—"}</td>
+                      <td>
+                        <span className="pill pill-jade mono">
+                          {String(ev.gpsPersisted)}
+                        </span>
+                      </td>
+                      <td className="num-col muted">
+                        {new Date(ev.createdAt).toLocaleTimeString("th-TH")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : (
+          <section className="sheet sheet-pad" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1rem" }}>
+            <div style={{ display: "grid", gap: "0.55rem" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap" }}>
+                <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <ShieldCheckIcon />
+                  <span>ส่วนกำกับดูแลเฉพาะ Admin</span>
+                </h2>
+                <span className="pill pill-jade mono">GPS Rows Stored: 0</span>
+              </div>
+              <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+                เข้าสู่ระบบ Admin เพื่อดู PDPA Audit Log และจัดการรับรอง Host
+              </p>
+              <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
+                บันทึกเหตุการณ์ความปลอดภัย (Explorer Hash, Anti-Scam, Rate Limit) และคิวอนุมัติ Verified Host ถูกจำกัดสิทธิ์เฉพาะ Chiang Mai City Admin เท่านั้น
+              </p>
+            </div>
+
+            <div>
+              <Link href="/login?next=/dashboard" className="btn btn-primary">
+                <span>เข้าสู่ระบบ Admin</span>
+                <ArrowRightIcon />
+              </Link>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Admin-only Host Verification Queue */}
+      {isAdmin && (
         <section className="ledger">
           <div style={{ padding: "1rem 1.25rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" }}>
             <div>
               <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                <ShieldCheckIcon />
-                <span>PDPA &amp; Cyber Audit Log</span>
+                <StoreIcon />
+                <span>Admin Host Verification Queue ({hosts.length})</span>
               </h2>
               <div className="muted" style={{ fontSize: "0.82rem", marginTop: "0.2rem" }}>
-                RAM-Only Lookups: <span className="mono">{metrics.pdpaAudit.ramOnlyLookups}</span>
+                อนุมัติหรือระงับสิทธิ์ Verified Host แบบเรียลไทม์ — มีผลต่อ Verified Host Gate ทันที
               </div>
             </div>
 
-            <span className="pill pill-jade mono" style={{ fontSize: "0.82rem", padding: "0.3rem 0.65rem" }}>
-              GPS Rows Stored: {metrics.pdpaAudit.gpsRowsStored}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+              {pendingVerificationCount > 0 && (
+                <span className="pill pill-amber mono">
+                  รอรับรอง: {pendingVerificationCount}
+                </span>
+              )}
+              <span className="pill pill-jade mono">
+                Verified: {hosts.filter((h) => h.verified).length}/{hosts.length}
+              </span>
+            </div>
           </div>
+
+          {queueMessage && (
+            <div style={{ padding: "0 1.25rem 0.75rem" }}>
+              <div className={`notice ${queueMessage.ok ? "notice-jade" : "notice-crimson"}`}>
+                {queueMessage.text}
+              </div>
+            </div>
+          )}
 
           <div style={{ overflowX: "auto" }}>
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Event</th>
-                  <th>Explorer Hash</th>
-                  <th>GPS</th>
-                  <th className="num-col">Time</th>
+                  <th>Host</th>
+                  <th>ย่าน</th>
+                  <th>แพ็กเกจ</th>
+                  <th>สถานะรับรอง</th>
+                  <th className="num-col">จัดการสิทธิ์</th>
                 </tr>
               </thead>
               <tbody>
-                {metrics.pdpaAudit.recentEvents.slice(0, 6).map((ev) => (
-                  <tr key={ev.id}>
-                    <td>
-                      <span className={ev.eventType === "scam_blocked" || ev.eventType === "rate_limited" ? "pill pill-crimson" : "pill"}>
-                        {ev.eventType}
-                      </span>
-                    </td>
-                    <td className="mono muted">{ev.explorerHash ?? "—"}</td>
-                    <td>
-                      <span className="pill pill-jade mono">
-                        {String(ev.gpsPersisted)}
-                      </span>
-                    </td>
-                    <td className="num-col muted">
-                      {new Date(ev.createdAt).toLocaleTimeString("th-TH")}
-                    </td>
-                  </tr>
-                ))}
+                {sortedHosts.map((host) => {
+                  const busy = updatingHostId === host.id;
+                  return (
+                    <tr key={host.id}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{host.name}</div>
+                        <div className="mono muted" style={{ fontSize: "0.74rem" }}>{host.id}</div>
+                      </td>
+                      <td>{host.district}</td>
+                      <td>
+                        <span className={`pill ${host.plan === "city_partner" ? "pill-terracotta" : host.plan === "pro" ? "pill-jade" : ""}`}>
+                          {PLAN_LABEL[host.plan ?? "free"] ?? "Free"}
+                        </span>
+                      </td>
+                      <td>
+                        {host.verified ? (
+                          <span className="pill pill-jade">Verified</span>
+                        ) : host.verificationRequested ? (
+                          <span className="pill pill-amber">รอรับรอง (Requested)</span>
+                        ) : (
+                          <span className="pill pill-crimson">Unverified</span>
+                        )}
+                      </td>
+                      <td className="num-col">
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${host.verified ? "btn-outline" : "btn-jade"}`}
+                          disabled={busy}
+                          onClick={() => handleToggleHostVerification(host)}
+                        >
+                          {busy
+                            ? "กำลังบันทึก..."
+                            : host.verified
+                              ? "ระงับสิทธิ์"
+                              : "อนุมัติ Verified"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </section>
-      </div>
+      )}
     </div>
   );
 }
