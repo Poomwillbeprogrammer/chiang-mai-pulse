@@ -92,8 +92,8 @@ function getMemoryStore(): MemoryStore {
 }
 
 function getSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim();
   if (!url || !key) return null;
   return createClient(url, key, { auth: { persistSession: false } });
 }
@@ -422,6 +422,28 @@ export async function getStoreStats(): Promise<{
   ramOnlyLookupsCount: number;
   totalLlmTokens: number;
 }> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const [{ data: passRows, error: passErr }, { data: telRows, error: telErr }] =
+        await Promise.all([
+          sb.from("passes").select("redeemed_at"),
+          sb.from("telemetry_events").select("event_type, llm_tokens_est"),
+        ]);
+      if (!passErr && !telErr && passRows && telRows) {
+        return {
+          passesIssuedCount: passRows.length,
+          passesRedeemedCount: passRows.filter((p) => Boolean(p.redeemed_at)).length,
+          scamsBlockedCount: telRows.filter((t) => t.event_type === "scam_blocked").length,
+          ramOnlyLookupsCount: telRows.filter((t) => t.event_type === "discovery_ram_only").length,
+          totalLlmTokens: telRows.reduce((sum, t) => sum + Number(t.llm_tokens_est ?? 0), 0),
+        };
+      }
+    } catch {
+      // Fallback to memory stats
+    }
+  }
+
   const store = getMemoryStore();
   const passes = store.passes;
   const telemetry = store.telemetry;
