@@ -10,7 +10,7 @@
 
 1. **TomTom Traffic Flow API (50%):** วัดความเร็วรถปัจจุบันเทียบกับถนนโล่ง (`currentSpeed / freeFlowSpeed`) รอบ 7 ย่านหลักของเชียงใหม่ (`นิมมาน`, `คูเมือง`, `สันติธรรม`, `ช้างม่อย`, `วัดเกต`, `สุเทพ`, `แม่ริม`)
    - **Free Tier:** 2,500 requests/วัน
-   - **Caching:** Cache 15–30 นาทีต่อย่าน (รูปแบบเดียวกับ Open-Meteo ใน `src/lib/environment.ts`)
+   - **Caching:** Cache 20 นาทีต่อย่าน (`CACHE_TTL_MS = 20 * 60 * 1000` ใน `src/lib/traffic.ts`)
 2. **Baseline ความนิยม + Peak Hour (30%):** ใช้ `googleReviewCount` ที่อยู่ใน `Pulse` ร่วมกับวัน/เวลา (เช่น ศุกร์–อาทิตย์, ช่วงเย็นตลาด, ช่วงบ่ายคาเฟ่) เพื่อแก้จุดอ่อนกรณีถนนคนเดินที่รถไม่ติดแต่คนเดินแน่น
 3. **App Pass Activity (20%):** นับยอด `claimedPasses / maxPasses` และ `pass_redeemed` ล่าสุดในระบบ (และรองรับปุ่ม Manual Crowd Toggle สำหรับ Host ในอนาคต)
 
@@ -37,20 +37,20 @@
 ## 3. แผนแตก Task สำหรับพัฒนา
 
 ### Task 1: Data Types & Environment Config
-- [ ] เพิ่ม `CrowdLevel` (`"low" | "moderate" | "high"`), `DistrictTraffic`, และฟิลด์ `crowdLevel` / `estimatedTravelMinutes` ใน `src/types/domain.ts`
-- [ ] เพิ่ม `TOMTOM_API_KEY` (optional) ใน `.env.local.example` / `README.md`
+- [x] เพิ่ม `CrowdLevel` (`"low" | "moderate" | "high"`), `DistrictTraffic`, `TrafficSnapshot` และฟิลด์ `crowdLevel` / `travelMinutesFromPrev` ใน `src/types/domain.ts`
+- [x] เพิ่ม `TOMTOM_API_KEY` (optional) ใน `README.md`
 
 ### Task 2: Traffic Flow & Hybrid Crowd Service (`src/lib/traffic.ts`)
-- [ ] สร้าง `getChiangMaiTraffic()` ดึง TomTom Traffic Flow API สำหรับ 7 ย่านหลักพร้อม In-memory Cache 15–30 นาที และ Timeout 2.5s
-- [ ] สร้างฟังก์ชัน `computeHybridCrowdScore(pulse, traffic, passes)` ที่รวม Traffic + Peak Hour + `googleReviewCount` + Pass Activity
-- [ ] สร้างฟังก์ชันคำนวณเวลาเดินทาง `estimateTravelMinutes(from, to, traffic)` (รองรับทั้งโหมดคำนวณจาก Flow Cache และ TomTom Routing API + Deterministic Fallback)
+- [x] สร้าง `src/lib/traffic.ts` และ `GET /api/traffic` ดึง TomTom Traffic Flow API สำหรับ 7 ย่านหลักพร้อม In-memory Cache 20 นาที และ Timeout 2.5s
+- [x] สร้างฟังก์ชัน `computeHybridCrowdScore` รวม Traffic + Peak Hour + `googleReviewCount` + Pass Activity
+- [x] สร้างฟังก์ชันคำนวณเวลาเดินทาง `estimateTravelMinutes` (รองรับ TomTom Flow Cache + Deterministic Fallback)
 
 ### Task 3: Live Dashboard Map Crowd Layer (`src/app/dashboard/page.tsx`, `src/components/ChiangMaiPmMap.tsx`)
-- [ ] เพิ่มปุ่มสลับ Layer บนแผนที่ Leaflet: **โหมด PM2.5** / **โหมดความแออัด (Crowd Density)**
-- [ ] แสดงวงกลมระดับย่าน (`L.circle`) ตามสีความหนาแน่น (`#0d7a5f` / `#b45309` / `#c84b31`) พร้อม Tooltip แสดงความเร็วรถเฉลี่ยและระดับความคึกคัก
-- [ ] อัปเดต Popup ของหมุด `Pulse` ให้แสดงสถานะความหนาแน่นปัจจุบัน
+- [x] เพิ่มปุ่มสลับ Layer บนแผนที่ Leaflet: **โหมด PM2.5** / **โหมดความแออัด (Crowd Density)**
+- [x] แสดงวงกลมระดับย่าน (`L.circle`) ตามสีความหนาแน่น (`#0d7a5f` / `#b45309` / `#c84b31`) พร้อม Tooltip แสดงความเร็วรถเฉลี่ยและระดับความคึกคัก
+- [x] อัปเดต Popup ของหมุด `Pulse` ให้แสดงสถานะความหนาแน่นปัจจุบัน
 
 ### Task 4: Trip Planner & UI Integration (`src/lib/ai-matcher.ts`, `src/lib/line-flex.ts`, `src/components/ExplorerLedger.tsx`)
-- [ ] อัปเดต `planLineTrip` ให้คำนวณ `travelMinutes` ระหว่างจุดแวะ และปรับคะแนนเพื่อเลี่ยงจุดที่แออัด
-- [ ] แสดงข้อมูลเวลาเดินทางรวม + ป้ายความหนาแน่นในการ์ด LINE Flex (`buildTripCarouselFlex` / `buildPulseCarouselFlex`)
-- [ ] แสดงป้ายความหนาแน่นและเวลาเดินทางโดยประมาณบนหน้าเว็บ Explorer Showcase (`/`)
+- [x] อัปเดต `planLineTrip` ให้คำนวณ `travelMinutesFromPrev` ระหว่างจุดแวะ และปรับคะแนนเพื่อเลี่ยงจุดที่แออัด
+- [x] แสดงข้อมูลเวลาเดินทางรวม + ป้ายความหนาแน่นในการ์ด LINE Flex (`buildTripCarouselFlex` / `buildPulseCarouselFlex`)
+- [x] แสดงป้ายความหนาแน่นและเวลาเดินทางโดยประมาณบนหน้าเว็บ Explorer Showcase (`/`)

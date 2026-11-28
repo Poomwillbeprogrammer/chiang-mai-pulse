@@ -12,9 +12,9 @@
 | **Judge 2: Tech Business / Investor** | **B2B2C Footfall Model**: Free for Explorers; Hosts pay for verified promotion & measurable footfall (Pass redemptions). Unit cost **≤ 1 THB/Explorer/month**. |
 | **Judge 3: AI Tech Business** | **Context-Aware AI Matcher**: Combines live Explorer proximity (RAM), mood/text intent, and real Chiang Mai PM2.5 (`Environment Snapshot`) via **Gemini Flash-Lite** to rank indoor/outdoor Pulses and generate 1-line Thai explanations. |
 | **Judge 4: Normal People** | **Zero-Friction LINE OA**: No app download. Share location in LINE → receive curated Flex Message carousel + claim instant Pass in < 30 seconds. |
-| **Twist A (Real Chiang Mai Data)** | Live Open-Meteo Air Quality API (`pm2_5` at 18.7883°N, 98.9853°E) + 15–30 real Painaidee_CNXs across Nimman, Old City, Santitham, Wat Ket, Chang Moi, Mae Rim. |
+| **Twist A (Real Chiang Mai Data)** | Live Open-Meteo Air Quality API (`pm2_5` across 7 Chiang Mai districts) + TomTom Traffic Flow (with Peak-Hour Baseline fallback) + OpenStreetMap Overpass API + **20 Hosts & 26 real Pulses** across Nimman, Old City, Santitham, Wat Ket, Chang Moi, Suthep, Mae Rim. |
 | **Twist B (No New App)** | Primary Explorer UX is **LINE Official Account** (Reply API + Flex Messages + Rich Menu). |
-| **Twist C (≤ 100 THB/mo for 100 Explorers)** | LINE Reply API (0 THB) + Vercel Free Tier (0 THB) + Supabase Free Tier (0 THB) + Gemini Flash-Lite with 15-min env cache & deterministic pre-filter (~0–30 THB/mo). |
+| **Twist C (≤ 100 THB/mo for 100 Explorers)** | LINE Reply API (0 THB) + Vercel Free Tier (0 THB) + Supabase Free Tier (0 THB) + Open-Meteo & OSM (0 THB) + Groq Free Tier (0 THB) or Gemini Flash-Lite (~14.5 THB/mo) with 15–20 min caches & deterministic pre-filter. |
 
 ---
 
@@ -256,9 +256,9 @@ Team A extends `src/lib/security.ts` with:
 
 ---
 
-## 8. Host Portal (`/host`) & Live Dashboard (`/dashboard`)
+## 8. พอร์ทัลร้านค้า (`/host`) & แดชบอร์ดเรียลไทม์ (`/dashboard`)
 
-### 8.1 Host Portal (`/host`)
+### 8.1 พอร์ทัลร้านค้า (`/host`)
 Two clean tabs/cards:
 1. **Verify & Redeem Pass (เช็กอินรับสิทธิ์)**:
    - Input for 12-char Pass Code + "ตรวจสอบและใช้สิทธิ์" button → calls `POST /api/passes/verify`.
@@ -268,9 +268,9 @@ Two clean tabs/cards:
    - Fields: Title, Description, Category, Setting (`indoor`/`outdoor`), District, Lat/Lng (with Chiang Mai district presets), Pass Perk, Max Passes.
    - Submitting calls `POST /api/pulses` and surfaces Anti-Scam or Unverified Host blocks clearly.
 
-### 8.2 Live Dashboard (`/dashboard`)
+### 8.2 แดชบอร์ดเรียลไทม์ (`/dashboard`)
 Auto-refreshes every 5 seconds (or manual refresh button) from `GET /api/dashboard/metrics`:
-1. **Top KPI Strip**: Active Pulses, Verified Hosts, Passes Claimed, **Passes Redeemed (Real Footfall)** + Redemption Rate %.
+1. **Top KPI Strip**: พิกัดลับที่เปิดรับอยู่ (`activePulses`), Verified Hosts, Passes Claimed, **Passes Redeemed (Real Footfall)** + Redemption Rate %.
 2. **Live Chiang Mai Environment Card**: Real-time PM2.5 value, AQI badge, and active ranking mode (`Indoor Boost ON` / `Balanced`).
 3. **Cost Meter Card (Twist C Proof)**: Visual progress bar showing `~14.5 THB / 100 THB` monthly cap for 100 Explorers, with itemized breakdown (LINE Reply API = 0 THB, Vercel/Supabase = 0 THB, Gemini Flash-Lite = ~14.5 THB).
 4. **PDPA & Cyber Trust Panel (Judge 1 Proof)**:

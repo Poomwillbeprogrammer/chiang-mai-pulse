@@ -1,6 +1,6 @@
 # Painaidee_CNX — Pitch Deck, Unit Economics & 3-Minute Demo Runbook
 
-> **Domain Language**: ใช้คำว่า **Explorer**, **Host**, **Pulse**, **Pass**, และ **Environment Snapshot** ให้ตรงกันทั้งบนสไลด์และระหว่างเดโม
+> **Domain Language**: ใช้คำว่า **Explorer**, **Host**, **Pulse** *(UI: **พิกัดลับ**)*, **Pass**, และ **Environment Snapshot** ให้ตรงกันทั้งบนสไลด์และระหว่างเดโม
 
 ---
 
@@ -10,12 +10,12 @@
 | :---: | :--- | :--- | :--- |
 | **1** | **The Problem** | ร้านคราฟต์ แกลเลอรี และเวิร์กชอปดีๆ ในเชียงใหม่ (บ้านข้างวัด, ช้างม่อย, สันติธรรม, วัดเกต) มีคนเดินเข้าน้อย เพราะคนในพื้นที่ไม่รู้ว่า *ตอนนี้* มีอะไรเกิดขึ้นใกล้ตัว และไม่อยากโหลดแอปใหม่ | Normal People, Investor |
 | **2** | **Why Now in Chiang Mai** | เชียงใหม่มีกิจกรรมท้องถิ่นหนาแน่นแต่กระจัดกระจาย และค่าฝุ่น **PM2.5** เปลี่ยนรายชั่วโมง การแนะนำสถานที่ต้องปรับตัวตามคุณภาพอากาศจริง | AI Tech, Twist A |
-| **3** | **Solution: Zero-App LINE OA** | เปิด **LINE OA** ที่มีอยู่แล้วในมือถือ → กดแชร์โลเคชัน 1 ครั้ง → ได้ **Pulse** ใกล้ตัวพร้อม **Pass** ส่วนลด/สิทธิพิเศษใน 30 วินาที ไม่ต้องโหลดแอป | Normal People, Twist B |
-| **4** | **Live 3-Minute Demo** | เดโมสด: LINE OA (Location → Flex Carousel → Claim Pass) → Host Portal `/host` (Redeem + Replay Block + Anti-Scam Gate) → Live Dashboard `/dashboard` | All 4 Judges |
-| **5** | **Context-Aware AI Matcher** | ไม่ใช่แค่แชทบอต: รวมพิกัดใน RAM + คีย์เวิร์ดอารมณ์ + **Environment Snapshot (Open-Meteo PM2.5)** คัด Top 6 แล้วให้ **Gemini 2.5 Flash-Lite** จัดอันดับ Top 3 พร้อมเหตุผลภาษาไทย (มี Deterministic Fallback) | AI Tech Business |
+| **3** | **Solution: Zero-App LINE OA** | เปิด **LINE OA** ที่มีอยู่แล้วในมือถือ → กดแชร์โลเคชัน 1 ครั้ง → ได้ **พิกัดลับ (Pulse)** ใกล้ตัวพร้อม **Pass** ส่วนลด/สิทธิพิเศษใน 30 วินาที ไม่ต้องโหลดแอป | Normal People, Twist B |
+| **4** | **Live 3-Minute Demo** | เดโมสด: LINE OA (Location → Flex Carousel → Claim Pass) → พอร์ทัลร้านค้า `/host` (Redeem + Replay Block + Anti-Scam Gate) → แดชบอร์ดเรียลไทม์ `/dashboard` | All 4 Judges |
+| **5** | **Context-Aware AI Matcher** | ไม่ใช่แค่แชทบอต: รวมพิกัดใน RAM + คีย์เวิร์ดอารมณ์ + **Environment Snapshot (Open-Meteo PM2.5)** + **Traffic & Crowd Density** คัด Top 6 แล้วให้ **Groq Free Tier / Gemini 2.5 Flash-Lite** จัดอันดับ Top 3 หรือจัดทริปพร้อมเวลาเดินทางและเหตุผลภาษาไทย (มี Deterministic Fallback) | AI Tech Business |
 | **6** | **Cyber & PDPA Trust Layer** | **Zero Location Retention**: ใช้ GPS คำนวณระยะทางใน RAM แล้วลบทิ้งทันที (`gps_persisted = false`), ตรวจ `x-line-signature`, **Verified Host Gate (`403`)**, **Anti-Scam Filter (`400`)**, และ **HMAC-SHA256 Single-Use Pass (`409` กันใช้ซ้ำ)** | Cyber Judge |
-| **7** | **B2B2C Business Model & ≤ 100 THB/mo** | Explorers ใช้ฟรี; **Hosts** จ่ายค่าโปรโมตเฉพาะเมื่อเกิด **Verified Footfall (Pass Redeemed)** ต้นทุนระบบสำหรับ 100 Explorers อยู่ที่ **~14.5 THB/เดือน** (~0.15 THB/Explorer/เดือน) | Tech Business / Investor, Twist C |
-| **8** | **Roadmap & Ask** | Phase 1: นิมมาน-คูเมือง-ช้างม่อย (20+ Verified Hosts) → Phase 2: เทศกาล/ฤดูฝุ่น & API สำหรับ ททท./เทศบาลเชียงใหม่ → ขยายสู่หัวเมืองท่องเที่ยวไทย | Investor |
+| **7** | **B2B2C Business Model & ≤ 100 THB/mo** | Explorers ใช้ฟรี; **Hosts** จ่ายค่าโปรโมตเฉพาะเมื่อเกิด **Verified Footfall (Pass Redeemed)** ต้นทุนระบบสำหรับ 100 Explorers อยู่ที่ **0–14.5 THB/เดือน** (0 THB เมื่อใช้ Groq Free Tier, ~14.5 THB เมื่อใช้ Gemini Flash-Lite) | Tech Business / Investor, Twist C |
+| **8** | **Roadmap & Ask** | Phase 1: นิมมาน-คูเมือง-ช้างม่อย-วัดเกต-สุเทพ-แม่ริม (20 Hosts / 26 Pulses พร้อมใช้งาน) → Phase 2: เทศกาล/ฤดูฝุ่น & API สำหรับ ททท./เทศบาลเชียงใหม่ → ขยายสู่หัวเมืองท่องเที่ยวไทย | Investor |
 
 ---
 

@@ -22,28 +22,29 @@ Unlike generic map or review apps that require downloads, track user GPS history
 
 ## Operating Context
 
-- **Three core web routes**:
-  - `/` — Explorer Pulse Showcase, live Chiang Mai PM2.5 Environment Snapshot, and interactive Demo Pass claim.
-  - `/host` — Host Portal for venue check-in (12-char Pass verification & redemption) and Verified Host Pulse publishing with Anti-Scam gating.
-  - `/dashboard` — Auto-refreshing (5s) Live Smart City Dashboard proving Footfall KPIs, live PM2.5 ranking mode, Cost Meter (≤ 100 THB/mo for 100 Explorers), and PDPA Zero-GPS Audit Log (`GPS Rows Stored: 0`).
+- **Four core web routes**:
+  - `/` — **สำรวจพิกัดลับ** (`Explorer`): live Chiang Mai PM2.5 Environment Snapshot, `Quick-Vibe` search & filter dropdown (`เลี่ยงคนเยอะ (โล่ง)` + 4-group filters), District & Auto-Trip toolbar, and interactive Demo Pass claim.
+  - `/host` — **พอร์ทัลร้านค้า** (`Host`): venue check-in (12-char Pass verification & redemption), Verified Host พิกัดลับ (`Pulse`) publishing with Anti-Scam gating, and Subscription tier management.
+  - `/dashboard` — **แดชบอร์ดเรียลไทม์** (`Live Dashboard`): auto-refreshing (5s) Smart City metrics with Leaflet PM2.5 & Crowd Density Map, Footfall KPIs, Cost Meter (≤ 100 THB/mo for 100 Explorers), and PDPA Zero-GPS Audit Log (`GPS Rows Stored: 0`).
+  - `/login` — Role-based login for Hosts and Admins.
 - **Primary mobile entry**: LINE Official Account webhook (`/api/line/webhook`) using free Reply API and Flex Messages.
 
 ## Capabilities and Constraints
 
-- **Domain Glossary (`CONTEXT.md`)**: Always use **Explorer**, **Host**, **Pulse**, **Pass**, and **Environment Snapshot** (never substitute User, Merchant, Post, Coupon, or Weather data).
+- **Domain Glossary (`CONTEXT.md`)**: Always use **Explorer**, **Host**, **Pulse**, **Pass**, **Environment Snapshot**, **Trip**, **Admin**, and **Subscription**.
 - **Cyber & PDPA**: Zero Explorer GPS persistence (`gps_persisted = false`), HMAC-signed single-use Passes, Verified Host gate (`403`), Anti-Scam filter (`400`), sliding-window rate limiter (`429`), and LINE signature verification (`401`).
-- **Budget & Stack**: Next.js 15 App Router + TypeScript, Open-Meteo Chiang Mai PM2.5 API (15-min cache), Gemini 2.5 Flash-Lite with deterministic fallback, Dual-Mode Store (Supabase or automatic in-memory fallback).
+- **Budget & Stack**: Next.js 15 App Router + TypeScript, Open-Meteo Chiang Mai PM2.5 API (15-min cache), TomTom Traffic Flow API with Peak-Hour Baseline fallback (20-min cache), OpenStreetMap Overpass API, Groq Free Tier / Gemini 2.5 Flash-Lite with deterministic fallback, Dual-Mode Store (Supabase or automatic in-memory fallback).
 - **Copy Flexibility**: UX copy may be tightened for clarity and scannability while preserving all domain terms, factual metrics, and API contracts.
 
 ## Brand Commitments
 
 - **Name**: Painaidee_CNX
-- **Language**: Thai-first product copy with concise English technical/domain labels where clear (`PM2.5`, `PDPA`, `HMAC-SHA256`, `Explorer`, `Host`, `Pulse`, `Pass`).
+- **Language**: Thai-first product copy (`พิกัดลับ`, `สำรวจพิกัดลับ`, `แดชบอร์ดเรียลไทม์`, `พอร์ทัลร้านค้า`) with concise English technical/domain labels where clear (`PM2.5`, `PDPA`, `HMAC-SHA256`, `Explorer`, `Host`, `Pass`). Internal code/API models use `Pulse` (`/api/pulses`).
 
 ## Evidence on Hand
 
-- Live Open-Meteo Chiang Mai PM2.5 feed (`/api/environment`).
-- 12 seeded Chiang Mai Hosts (11 verified + 1 `host-unverified-demo` for live security demo) and 18 balanced indoor/outdoor Painaidee_CNXs (`src/data/hosts.ts`, `src/data/pulses.ts`).
+- Live Open-Meteo Chiang Mai PM2.5 feed (`/api/environment`) and Traffic/Crowd feed (`/api/traffic`).
+- 20 seeded Chiang Mai Hosts (19 verified + 1 `host-unverified-demo` for live security demo) and 26 balanced indoor/outdoor Pulses across 7 districts (`src/data/hosts.ts`, `src/data/pulses.ts`), each with a unique photo in `public/images/pulses/`.
 - Live telemetry & Cost Meter metrics endpoint (`/api/dashboard/metrics`) showing `gpsRowsStored: 0` and itemized cost breakdown (`≤ 100 THB/mo` for 100 Explorers).
 
 ## Product Principles
