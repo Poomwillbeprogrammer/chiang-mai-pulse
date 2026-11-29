@@ -3,24 +3,29 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { ShieldCheckIcon, TicketIcon } from "@/components/Icons";
+import { useLanguage } from "@/lib/i18n";
+import { localizeApiError } from "@/lib/i18n-pulses";
 
 const QUICK_EXPLORERS = [
   {
     username: "explorer1",
     password: "pass2026",
-    label: "Ploy (นิมมาน)",
+    labelTh: "Ploy (นิมมาน)",
+    labelEn: "Ploy (Nimman)",
     tag: "Explorer 1",
   },
   {
     username: "explorer2",
     password: "pass2026",
-    label: "Ton (คูเมือง)",
+    labelTh: "Ton (คูเมือง)",
+    labelEn: "Ton (Old City)",
     tag: "Explorer 2",
   },
   {
     username: "explorer3",
     password: "pass2026",
-    label: "Mint (ช้างม่อย)",
+    labelTh: "Mint (ช้างม่อย)",
+    labelEn: "Mint (Chang Moi)",
     tag: "Explorer 3",
   },
 ];
@@ -36,6 +41,7 @@ export function ExplorerAuthModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const { locale, isEn } = useLanguage();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -56,13 +62,13 @@ export function ExplorerAuthModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "เข้าสู่ระบบไม่สำเร็จ");
+        setError(localizeApiError(data.error, locale, "Sign-in failed."));
         return;
       }
       window.dispatchEvent(new Event("painaidee-auth-change"));
       onSuccess();
     } catch {
-      setError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
+      setError(isEn ? "Cannot connect to server." : "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
     } finally {
       setLoading(false);
     }
@@ -93,12 +99,16 @@ export function ExplorerAuthModal({
           <div style={{ display: "grid", gap: "0.25rem" }}>
             <h2 id="explorer-auth-title" className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
               <TicketIcon />
-              <span>เข้าสู่ระบบก่อนรับ Pass</span>
+              <span>{isEn ? "Sign in to Claim Pass" : "เข้าสู่ระบบก่อนรับ Pass"}</span>
             </h2>
             <p className="muted" style={{ margin: 0, fontSize: "0.84rem" }}>
               {pulseTitle
-                ? `เข้าสู่ระบบเพื่อออกรหัส Pass สำหรับ "${pulseTitle}" (ป้องกันการปั๊มสิทธิ์ · 1 บัญชี/พิกัดลับ)`
-                : "ค้นหาและสำรวจพิกัดลับได้ฟรี — ยืนยันตัวตนเฉพาะตอนกดรับสิทธิ์ Pass เพื่อป้องกันการปั๊มสิทธิ์"}
+                ? isEn
+                  ? `Sign in to issue your Pass for "${pulseTitle}" (anti-pumping guard · 1 account per Hidden Gem)`
+                  : `เข้าสู่ระบบเพื่อออกรหัส Pass สำหรับ "${pulseTitle}" (ป้องกันการปั๊มสิทธิ์ · 1 บัญชี/พิกัดลับ)`
+                : isEn
+                  ? "Browse Hidden Gems for free — sign in only when claiming a Pass to prevent abuse."
+                  : "ค้นหาและสำรวจพิกัดลับได้ฟรี — ยืนยันตัวตนเฉพาะตอนกดรับสิทธิ์ Pass เพื่อป้องกันการปั๊มสิทธิ์"}
             </p>
           </div>
 
@@ -106,9 +116,9 @@ export function ExplorerAuthModal({
             type="button"
             className="btn btn-outline btn-sm"
             onClick={onClose}
-            aria-label="ปิดหน้าต่าง"
+            aria-label={isEn ? "Close dialog" : "ปิดหน้าต่าง"}
           >
-            ปิด
+            {isEn ? "Close" : "ปิด"}
           </button>
         </div>
 
@@ -116,7 +126,7 @@ export function ExplorerAuthModal({
         <div style={{ display: "grid", gap: "0.45rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.4rem" }}>
             <span className="field-label" style={{ marginBottom: 0 }}>
-              เข้าสู่ระบบทันทีด้วยบัญชีนักท่องเที่ยวทดสอบ (3 User)
+              {isEn ? "1-click demo Explorer accounts (3 Users)" : "เข้าสู่ระบบทันทีด้วยบัญชีนักท่องเที่ยวทดสอบ (3 User)"}
             </span>
             <span className="pill pill-jade mono">
               <ShieldCheckIcon width={12} height={12} />
@@ -136,7 +146,7 @@ export function ExplorerAuthModal({
                 }
               >
                 <span style={{ fontWeight: 700 }}>{acc.username}</span>
-                <span className="muted" style={{ fontSize: "0.74rem" }}>{acc.label}</span>
+                <span className="muted" style={{ fontSize: "0.74rem" }}>{isEn ? acc.labelEn : acc.labelTh}</span>
               </button>
             ))}
           </div>
@@ -152,7 +162,7 @@ export function ExplorerAuthModal({
                 setError(null);
               }}
             >
-              เข้าสู่ระบบ
+              {isEn ? "Sign In" : "เข้าสู่ระบบ"}
             </button>
             <button
               type="button"
@@ -162,7 +172,7 @@ export function ExplorerAuthModal({
                 setError(null);
               }}
             >
-              สมัครบัญชี Explorer ใหม่
+              {isEn ? "Create Explorer Account" : "สมัครบัญชี Explorer ใหม่"}
             </button>
           </div>
 
@@ -170,12 +180,12 @@ export function ExplorerAuthModal({
             {mode === "register" && (
               <div>
                 <label className="field-label" htmlFor="modal-display-name">
-                  ชื่อเล่น (Display Name)
+                  {isEn ? "Display Name" : "ชื่อเล่น (Display Name)"}
                 </label>
                 <input
                   id="modal-display-name"
                   className="input"
-                  placeholder="เช่น น้องมายด์ เชียงใหม่"
+                  placeholder={isEn ? "e.g. Alex in Chiang Mai" : "เช่น น้องมายด์ เชียงใหม่"}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
@@ -185,7 +195,7 @@ export function ExplorerAuthModal({
             <div className="split-2" style={{ gap: "0.6rem" }}>
               <div>
                 <label className="field-label" htmlFor="modal-username">
-                  ชื่อผู้ใช้ (a-z, 0-9)
+                  {isEn ? "Username (a-z, 0-9)" : "ชื่อผู้ใช้ (a-z, 0-9)"}
                 </label>
                 <input
                   id="modal-username"
@@ -198,7 +208,7 @@ export function ExplorerAuthModal({
               </div>
               <div>
                 <label className="field-label" htmlFor="modal-password">
-                  รหัสผ่าน
+                  {isEn ? "Password" : "รหัสผ่าน"}
                 </label>
                 <input
                   id="modal-password"
@@ -220,14 +230,20 @@ export function ExplorerAuthModal({
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.15rem" }}>
               <Link href="/login" className="muted" style={{ fontSize: "0.8rem", textDecoration: "underline" }}>
-                เข้าสู่ระบบ Host / Admin
+                {isEn ? "Host / Admin Sign In" : "เข้าสู่ระบบ Host / Admin"}
               </Link>
               <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
                 {loading
-                  ? "กำลังเข้าสู่ระบบ..."
+                  ? isEn
+                    ? "Signing in..."
+                    : "กำลังเข้าสู่ระบบ..."
                   : mode === "register"
-                    ? "สมัครและรับ Pass ทันที"
-                    : "เข้าสู่ระบบและรับ Pass"}
+                    ? isEn
+                      ? "Sign Up & Claim Pass"
+                      : "สมัครและรับ Pass ทันที"
+                    : isEn
+                      ? "Sign In & Claim Pass"
+                      : "เข้าสู่ระบบและรับ Pass"}
               </button>
             </div>
           </form>

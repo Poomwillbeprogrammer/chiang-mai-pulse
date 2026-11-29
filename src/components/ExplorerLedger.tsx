@@ -16,6 +16,16 @@ import {
 } from "@/components/Icons";
 import { ExplorerAuthModal } from "@/components/ExplorerAuthModal";
 import { InstantPassDesk } from "@/components/InstantPassDesk";
+import { useLanguage } from "@/lib/i18n";
+import {
+  CATEGORY_LABELS_EN,
+  DISTRICT_LABELS_EN,
+  localizeApiError,
+  localizeCategory,
+  localizeCrowdLabel,
+  localizeDistrict,
+  localizePulse,
+} from "@/lib/i18n-pulses";
 import {
   CrowdLevel,
   EnvironmentSnapshot,
@@ -27,19 +37,19 @@ import {
 const DISTRICTS = ["ทุกย่าน", "นิมมาน", "คูเมือง", "ช้างม่อย", "สุเทพ", "แม่ริม", "สันติธรรม", "วัดเกต"];
 
 const VIBE_CHIPS = [
-  { key: "all", label: "ทั้งหมด" },
-  { key: "indoor", label: "ในร่มหลบฝุ่น" },
-  { key: "cafe", label: "คาเฟ่ชิลล์" },
-  { key: "art", label: "อาร์ต & คราฟต์" },
-  { key: "music", label: "ดนตรีสด" },
-  { key: "market", label: "ตลาด & ธรรมชาติ" },
+  { key: "all", labelTh: "ทั้งหมด", labelEn: "All" },
+  { key: "indoor", labelTh: "ในร่มหลบฝุ่น", labelEn: "Indoor / Clean Air" },
+  { key: "cafe", labelTh: "คาเฟ่ชิลล์", labelEn: "Chill Cafes" },
+  { key: "art", labelTh: "อาร์ต & คราฟต์", labelEn: "Art & Craft" },
+  { key: "music", labelTh: "ดนตรีสด", labelEn: "Live Music" },
+  { key: "market", labelTh: "ตลาด & ธรรมชาติ", labelEn: "Market & Nature" },
 ] as const;
 
 const TIME_SLOTS = [
-  { key: "all", label: "ทุกช่วงเวลา" },
-  { key: "morning", label: "เช้า 07:00–12:00", startMin: 7 * 60, endMin: 12 * 60 },
-  { key: "afternoon", label: "บ่าย 12:00–17:00", startMin: 12 * 60, endMin: 17 * 60 },
-  { key: "evening", label: "เย็น/ค่ำ 17:00–23:00", startMin: 17 * 60, endMin: 23 * 60 },
+  { key: "all", labelTh: "ทุกช่วงเวลา", labelEn: "Any Time" },
+  { key: "morning", labelTh: "เช้า 07:00–12:00", labelEn: "Morning 07:00–12:00", startMin: 7 * 60, endMin: 12 * 60 },
+  { key: "afternoon", labelTh: "บ่าย 12:00–17:00", labelEn: "Afternoon 12:00–17:00", startMin: 12 * 60, endMin: 17 * 60 },
+  { key: "evening", labelTh: "เย็น/ค่ำ 17:00–23:00", labelEn: "Evening 17:00–23:00", startMin: 17 * 60, endMin: 23 * 60 },
 ] as const;
 
 const TRIP_DURATIONS = [
@@ -58,7 +68,7 @@ const CATEGORY_TH: Record<Pulse["category"], string> = {
   nature: "ธรรมชาติ",
 };
 
-const THAI_FILLER_WORDS = [
+const SEARCH_FILLER_WORDS = [
   "ช่วยแนะนำ",
   "อยากไป",
   "อยากหา",
@@ -72,20 +82,57 @@ const THAI_FILLER_WORDS = [
   "ย่าน",
   "ครับ",
   "ค่ะ",
+  "looking for",
+  "recommend",
+  "places",
+  "spots",
+  "chiang mai",
+  "around",
+  "near",
+  "find",
+  "want",
+  "best",
+  "quiet",
+  "hours",
+  "hour",
+  "trip",
+  "the",
+  "for",
+  "in",
+  "a",
+  "to",
 ];
 
 const CATEGORY_SYNONYMS: Array<{ category: Pulse["category"]; keywords: string[] }> = [
-  { category: "cafe", keywords: ["กาแฟ", "คาเฟ่", "มัทฉะ", "ชา", "เครื่องดื่ม", "slow bar"] },
-  { category: "art", keywords: ["ศิลปะ", "อาร์ต", "นิทรรศการ", "แกลเลอรี", "ภาพถ่าย", "วาดรูป", "ผ้าทอ"] },
-  { category: "workshop", keywords: ["เวิร์กชอป", "ปั้น", "เซรามิก", "คราฟต์", "ทำมือ", "แกะยางลบ"] },
-  { category: "music", keywords: ["ดนตรี", "เพลง", "แจ๊ส", "อะคูสติก", "ฟังเพลง", "แผ่นเสียง"] },
-  { category: "market", keywords: ["ตลาด", "กาด", "ของกิน", "ชิม", "เดินชิม", "เกษตร"] },
-  { category: "nature", keywords: ["ธรรมชาติ", "ป่า", "ดอย", "สวน", "ต้นไม้", "เดินป่า"] },
+  {
+    category: "cafe",
+    keywords: ["กาแฟ", "คาเฟ่", "มัทฉะ", "ชา", "เครื่องดื่ม", "slow bar", "coffee", "cafe", "matcha", "tea", "latte", "espresso", "drip"],
+  },
+  {
+    category: "art",
+    keywords: ["ศิลปะ", "อาร์ต", "นิทรรศการ", "แกลเลอรี", "ภาพถ่าย", "วาดรูป", "ผ้าทอ", "art", "gallery", "exhibition", "photo", "sketch", "weaving", "zine"],
+  },
+  {
+    category: "workshop",
+    keywords: ["เวิร์กชอป", "ปั้น", "เซรามิก", "คราฟต์", "ทำมือ", "แกะยางลบ", "workshop", "ceramic", "craft", "printmaking", "handmade"],
+  },
+  {
+    category: "music",
+    keywords: ["ดนตรี", "เพลง", "แจ๊ส", "อะคูสติก", "ฟังเพลง", "แผ่นเสียง", "music", "jazz", "acoustic", "vinyl", "live"],
+  },
+  {
+    category: "market",
+    keywords: ["ตลาด", "กาด", "ของกิน", "ชิม", "เดินชิม", "เกษตร", "market", "food", "organic", "snack", "local"],
+  },
+  {
+    category: "nature",
+    keywords: ["ธรรมชาติ", "ป่า", "ดอย", "สวน", "ต้นไม้", "เดินป่า", "nature", "forest", "garden", "hike", "trail", "botanic"],
+  },
 ];
 
 const SETTING_SYNONYMS: Array<{ setting: Pulse["setting"]; keywords: string[] }> = [
-  { setting: "indoor", keywords: ["ในร่ม", "หลบฝุ่น", "ห้องแอร์", "แอร์"] },
-  { setting: "outdoor", keywords: ["กลางแจ้ง", "รับลม", "outdoor"] },
+  { setting: "indoor", keywords: ["ในร่ม", "หลบฝุ่น", "ห้องแอร์", "แอร์", "indoor", "aircon", "clean air", "pm2.5"] },
+  { setting: "outdoor", keywords: ["กลางแจ้ง", "รับลม", "outdoor", "open air", "courtyard"] },
 ];
 
 const DISTRICT_ALIASES: Record<string, string> = {
@@ -99,6 +146,20 @@ const DISTRICT_ALIASES: Record<string, string> = {
   มช: "สุเทพ",
   ท่าแพ: "คูเมือง",
   บ้านข้างวัด: "สุเทพ",
+  nimman: "นิมมาน",
+  "old city": "คูเมือง",
+  oldcity: "คูเมือง",
+  thaphae: "คูเมือง",
+  "tha phae": "คูเมือง",
+  santitham: "สันติธรรม",
+  "chang moi": "ช้างม่อย",
+  changmoi: "ช้างม่อย",
+  "wat ket": "วัดเกต",
+  watket: "วัดเกต",
+  suthep: "สุเทพ",
+  cmu: "สุเทพ",
+  "mae rim": "แม่ริม",
+  maerim: "แม่ริม",
 };
 
 function hasKeywordInText(text: string, spaceTokens: string[], kw: string): boolean {
@@ -116,12 +177,18 @@ function matchesNaturalQuery(pulse: Pulse, rawQuery: string): boolean {
   const q = rawQuery.trim().toLowerCase();
   if (!q) return true;
 
-  const haystack = `${pulse.title} ${pulse.description} ${pulse.passPerk} ${pulse.district} ${CATEGORY_TH[pulse.category]} ${pulse.category}`.toLowerCase();
+  const enPulse = localizePulse(pulse, "en");
+  const enDistrict = DISTRICT_LABELS_EN[pulse.district] ?? "";
+  const haystack = `${pulse.title} ${pulse.description} ${pulse.passPerk} ${pulse.district} ${CATEGORY_TH[pulse.category]} ${pulse.category} ${enPulse.title} ${enPulse.description} ${enPulse.passPerk} ${enDistrict} ${CATEGORY_LABELS_EN[pulse.category]}`.toLowerCase();
   if (haystack.includes(q)) return true;
 
   let cleaned = q;
-  for (const filler of THAI_FILLER_WORDS) {
-    cleaned = cleaned.split(filler).join(" ");
+  for (const filler of SEARCH_FILLER_WORDS) {
+    if (/^[a-z\s]+$/.test(filler)) {
+      cleaned = cleaned.replace(new RegExp(`\\b${filler}\\b`, "g"), " ");
+    } else {
+      cleaned = cleaned.split(filler).join(" ");
+    }
   }
   cleaned = cleaned.replace(/\s+/g, " ").trim();
   if (!cleaned) return true;
@@ -197,10 +264,10 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
 }
 
-const CROWD_META: Record<CrowdLevel, { label: string; pillClass: string }> = {
-  low: { label: "โล่ง", pillClass: "pill pill-jade" },
-  moderate: { label: "คึกคัก", pillClass: "pill pill-amber" },
-  high: { label: "หนาแน่น", pillClass: "pill pill-terracotta" },
+const CROWD_META: Record<CrowdLevel, { pillClass: string }> = {
+  low: { pillClass: "pill pill-jade" },
+  moderate: { pillClass: "pill pill-amber" },
+  high: { pillClass: "pill pill-terracotta" },
 };
 
 function getDistrictSpeedKmh(from: Pulse, to: Pulse, traffic?: TrafficSnapshot): number {
@@ -235,6 +302,7 @@ export function ExplorerLedger({
   traffic?: TrafficSnapshot;
   spotlights?: HeroSpotlightItem[];
 }) {
+  const { locale, isEn } = useLanguage();
   const [vibe, setVibe] = useState<(typeof VIBE_CHIPS)[number]["key"]>("all");
   const [districtFilter, setDistrictFilter] = useState("ทุกย่าน");
   const [timeSlot, setTimeSlot] = useState<(typeof TIME_SLOTS)[number]["key"]>("all");
@@ -520,22 +588,32 @@ export function ExplorerLedger({
         return;
       }
       if (!res.ok) {
-        setCardErrors((prev) => ({ ...prev, [pulseId]: data.error ?? "ออก Pass ไม่สำเร็จ" }));
+        setCardErrors((prev) => ({
+          ...prev,
+          [pulseId]: localizeApiError(data.error, locale, "Failed to issue Pass."),
+        }));
       } else {
         setCardPasses((prev) => ({ ...prev, [pulseId]: data.pass.signature }));
       }
     } catch {
-      setCardErrors((prev) => ({ ...prev, [pulseId]: "เชื่อมต่อ API ไม่สำเร็จ" }));
+      setCardErrors((prev) => ({
+        ...prev,
+        [pulseId]: isEn ? "Failed to connect to API." : "เชื่อมต่อ API ไม่สำเร็จ",
+      }));
     } finally {
       setClaimingId(null);
     }
   }
 
+  const localizedSpotlightPulse = currentSpotlight
+    ? localizePulse(currentSpotlight.pulse, locale)
+    : null;
+
   return (
     <div className="page-stack">
       {/* Hero Split: Paid Host Spotlight Carousel (or Doi Suthep Fallback) + Instant Pass Desk */}
       <section className="split-hero">
-        {currentSpotlight ? (
+        {currentSpotlight && localizedSpotlightPulse ? (
           <div
             className="hero-banner hero-spotlight-carousel"
             onMouseEnter={() => setCarouselPaused(true)}
@@ -544,11 +622,11 @@ export function ExplorerLedger({
             onBlur={() => setCarouselPaused(false)}
             onTouchStart={handleCarouselTouchStart}
             onTouchEnd={handleCarouselTouchEnd}
-            aria-label="พิกัดลับแนะนำพิเศษ Hero Spotlight"
+            aria-label={isEn ? "Featured Hidden Gems Hero Spotlight" : "พิกัดลับแนะนำพิเศษ Hero Spotlight"}
           >
             <img
-              src={currentSpotlight.pulse.imageUrl || `/images/cat-${currentSpotlight.pulse.category}.jpg`}
-              alt={currentSpotlight.pulse.title}
+              src={localizedSpotlightPulse.imageUrl || `/images/cat-${localizedSpotlightPulse.category}.jpg`}
+              alt={localizedSpotlightPulse.title}
               className="hero-bg-img"
             />
             <div className="hero-scrim hero-spotlight-scrim" aria-hidden="true" />
@@ -571,12 +649,18 @@ export function ExplorerLedger({
                     <span className="mono">{env.pm25} µg/m³</span>
                     <span>•</span>
                     <span style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }}>
-                      {env.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}
+                      {env.recommendIndoor
+                        ? isEn
+                          ? "High PM2.5 · Indoor Advised"
+                          : "ฝุ่นสูง แนะนำในร่ม"
+                        : isEn
+                          ? "Clean Air"
+                          : "อากาศดีมาก"}
                     </span>
                   </div>
                   {currentSpotlight.pm25Advisory && (
                     <span className="hero-spotlight-advisory">
-                      ฝุ่นสูง · พื้นที่กลางแจ้ง
+                      {isEn ? "High PM2.5 · Outdoor" : "ฝุ่นสูง · พื้นที่กลางแจ้ง"}
                     </span>
                   )}
                 </div>
@@ -590,7 +674,7 @@ export function ExplorerLedger({
                       type="button"
                       className="hero-nav-btn"
                       onClick={() => stepSlide(-1)}
-                      aria-label="สไลด์ก่อนหน้า"
+                      aria-label={isEn ? "Previous slide" : "สไลด์ก่อนหน้า"}
                     >
                       ‹
                     </button>
@@ -598,7 +682,7 @@ export function ExplorerLedger({
                       type="button"
                       className="hero-nav-btn"
                       onClick={() => stepSlide(1)}
-                      aria-label="สไลด์ถัดไป"
+                      aria-label={isEn ? "Next slide" : "สไลด์ถัดไป"}
                     >
                       ›
                     </button>
@@ -610,46 +694,65 @@ export function ExplorerLedger({
                 <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.45rem", fontSize: "0.8rem", color: "rgba(255,255,255,0.88)" }}>
                   <span style={{ fontWeight: 700 }}>{currentSpotlight.hostName}</span>
                   <span>•</span>
-                  <span>ย่าน{currentSpotlight.pulse.district}</span>
+                  <span>
+                    {isEn
+                      ? localizeDistrict(localizedSpotlightPulse.district, locale)
+                      : `ย่าน${localizedSpotlightPulse.district}`}
+                  </span>
                   <span>•</span>
-                  <span>{currentSpotlight.pulse.setting === "indoor" ? "ในร่ม (Indoor)" : "กลางแจ้ง"}</span>
+                  <span>
+                    {localizedSpotlightPulse.setting === "indoor"
+                      ? isEn
+                        ? "Indoor"
+                        : "ในร่ม (Indoor)"
+                      : isEn
+                        ? "Outdoor"
+                        : "กลางแจ้ง"}
+                  </span>
                   <span>•</span>
-                  <span className="mono">★ {(currentSpotlight.pulse.googleRating ?? 4.8).toFixed(1)}</span>
+                  <span className="mono">★ {(localizedSpotlightPulse.googleRating ?? 4.8).toFixed(1)}</span>
                 </div>
 
                 <h1 className="hero-title hero-spotlight-title">
-                  {currentSpotlight.pulse.title}
+                  {localizedSpotlightPulse.title}
                 </h1>
 
                 <p style={{ margin: 0, fontSize: "0.9rem", color: "rgba(255,255,255,0.94)", maxWidth: "52ch" }}>
-                  สิทธิ์พิเศษ Pass: <strong>{currentSpotlight.pulse.passPerk}</strong>
+                  {isEn ? "Pass Perk: " : "สิทธิ์พิเศษ Pass: "}
+                  <strong>{localizedSpotlightPulse.passPerk}</strong>
                 </p>
               </div>
 
               <div className="hero-spotlight-footer">
                 <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.55rem" }}>
-                  {cardPasses[currentSpotlight.pulse.id] ? (
+                  {cardPasses[localizedSpotlightPulse.id] ? (
                     <Link
-                      href={`/host?code=${cardPasses[currentSpotlight.pulse.id]}`}
+                      href={`/host?code=${cardPasses[localizedSpotlightPulse.id]}`}
                       className="btn btn-jade btn-sm"
                     >
-                      <span className="mono">{cardPasses[currentSpotlight.pulse.id]}</span>
-                      <span>เช็กอิน Host</span>
+                      <span className="mono">{cardPasses[localizedSpotlightPulse.id]}</span>
+                      <span>{isEn ? "Host Check-in" : "เช็กอิน Host"}</span>
                       <ArrowRightIcon />
                     </Link>
                   ) : (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => requestClaimPass(currentSpotlight.pulse.id)}
+                      onClick={() => requestClaimPass(localizedSpotlightPulse.id)}
                       disabled={
-                        claimingId === currentSpotlight.pulse.id ||
-                        currentSpotlight.pulse.claimedPasses >= currentSpotlight.pulse.maxPasses
+                        claimingId === localizedSpotlightPulse.id ||
+                        localizedSpotlightPulse.claimedPasses >= localizedSpotlightPulse.maxPasses
                       }
                     >
                       <TicketIcon width={14} height={14} />
                       <span>
-                        {claimingId === currentSpotlight.pulse.id ? "กำลังออก Pass..." : "รับ Pass ทันที"}
+                        {claimingId === localizedSpotlightPulse.id
+                          ? isEn
+                            ? "Issuing Pass..."
+                            : "กำลังออก Pass..."
+                          : isEn
+                            ? "Claim Pass"
+                            : "รับ Pass ทันที"}
                       </span>
                     </button>
                   )}
@@ -657,32 +760,37 @@ export function ExplorerLedger({
                   <button
                     type="button"
                     className="hero-secondary-btn"
-                    onClick={() => scrollToPulseCard(currentSpotlight.pulse.id)}
+                    onClick={() => scrollToPulseCard(localizedSpotlightPulse.id)}
                   >
-                    ดูพิกัดด้านล่าง
+                    {isEn ? "View Details Below" : "ดูพิกัดด้านล่าง"}
                   </button>
                 </div>
 
                 {spotlights.length > 1 && (
-                  <div className="hero-dots" role="tablist" aria-label="เลือกพิกัดแนะนำใน Hero">
-                    {spotlights.map((item, idx) => (
-                      <button
-                        key={item.pulse.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={idx === safeSlideIndex}
-                        aria-label={`สไลด์ที่ ${idx + 1}: ${item.pulse.title}`}
-                        className={`hero-dot ${idx === safeSlideIndex ? "hero-dot-active" : ""}`}
-                        onClick={() => setActiveSlide(idx)}
-                      />
-                    ))}
+                  <div className="hero-dots" role="tablist" aria-label={isEn ? "Choose Hero Spotlight slide" : "เลือกพิกัดแนะนำใน Hero"}>
+                    {spotlights.map((item, idx) => {
+                      const itemLoc = localizePulse(item.pulse, locale);
+                      return (
+                        <button
+                          key={item.pulse.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={idx === safeSlideIndex}
+                          aria-label={
+                            isEn ? `Slide ${idx + 1}: ${itemLoc.title}` : `สไลด์ที่ ${idx + 1}: ${itemLoc.title}`
+                          }
+                          className={`hero-dot ${idx === safeSlideIndex ? "hero-dot-active" : ""}`}
+                          onClick={() => setActiveSlide(idx)}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              {cardErrors[currentSpotlight.pulse.id] && (
+              {cardErrors[localizedSpotlightPulse.id] && (
                 <div className="notice notice-crimson" style={{ marginTop: 0 }}>
-                  {cardErrors[currentSpotlight.pulse.id]}
+                  {cardErrors[localizedSpotlightPulse.id]}
                 </div>
               )}
             </div>
@@ -691,23 +799,33 @@ export function ExplorerLedger({
           <div className="hero-banner">
             <img
               src="/images/hero-doi-suthep.jpg"
-              alt="วัดพระธาตุดอยสุเทพและทิวเขาเชียงใหม่"
+              alt={isEn ? "Wat Phra That Doi Suthep and Chiang Mai mountains" : "วัดพระธาตุดอยสุเทพและทิวเขาเชียงใหม่"}
               className="hero-bg-img"
             />
             <div className="hero-scrim" aria-hidden="true" />
             <div className="hero-content">
               <div style={{ display: "grid", gap: "0.75rem" }}>
-                <h1 className="hero-title">วันนี้ไปแอ่วไหนดี?</h1>
+                <h1 className="hero-title">
+                  {isEn ? "Where to explore in CNX today?" : "วันนี้ไปแอ่วไหนดี?"}
+                </h1>
                 <div className="hero-env-pill">
                   <WindIcon width={15} height={15} style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }} />
                   <span className="mono">{env.pm25} µg/m³</span>
                   <span>•</span>
                   <span style={{ color: env.recommendIndoor ? "var(--amber)" : "var(--jade)" }}>
-                    {env.recommendIndoor ? "ฝุ่นสูง แนะนำในร่ม" : "อากาศดีมาก"}
+                    {env.recommendIndoor
+                      ? isEn
+                        ? "High PM2.5 · Indoor Advised"
+                        : "ฝุ่นสูง แนะนำในร่ม"
+                      : isEn
+                        ? "Clean Air"
+                        : "อากาศดีมาก"}
                   </span>
                 </div>
                 <p style={{ margin: 0, fontSize: "0.92rem", color: "rgba(255,255,255,0.92)", maxWidth: "46ch" }}>
-                  ค้นหาพิกัดลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)
+                  {isEn
+                    ? "Discover Chiang Mai Hidden Gems via LINE OA — zero app install, RAM-only distance ranking, zero GPS stored (PDPA)."
+                    : "ค้นหาพิกัดลับในเชียงใหม่ด้วย LINE OA ไม่ต้องโหลดแอป คำนวณระยะทางใน RAM ไม่เก็บพิกัด GPS (PDPA)"}
                 </p>
               </div>
             </div>
@@ -725,10 +843,14 @@ export function ExplorerLedger({
         <input
           type="search"
           className="quick-vibe-input"
-          placeholder="พิมพ์ฟีลที่อยากไป เช่น อยากไปร้านกาแฟ, จัดทริป 4 ชม. แถวนิมมาน..."
+          placeholder={
+            isEn
+              ? "Search vibe e.g. quiet cafe nimman, 4 hr trip Old City..."
+              : "พิมพ์ฟีลที่อยากไป เช่น อยากไปร้านกาแฟ, จัดทริป 4 ชม. แถวนิมมาน..."
+          }
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="ค้นหา Quick-Vibe"
+          aria-label={isEn ? "Quick-Vibe search" : "ค้นหา Quick-Vibe"}
         />
         {hasActiveFilters && (
           <button
@@ -736,7 +858,7 @@ export function ExplorerLedger({
             className="btn btn-outline btn-sm"
             onClick={resetFilters}
           >
-            ล้างตัวกรอง
+            {isEn ? "Reset" : "ล้างตัวกรอง"}
           </button>
         )}
         <button
@@ -744,7 +866,7 @@ export function ExplorerLedger({
           className="btn btn-primary btn-sm"
           disabled={searchingIntent}
         >
-          {searchingIntent ? "กำลังค้น..." : "ค้นหา"}
+          {searchingIntent ? (isEn ? "Searching..." : "กำลังค้น...") : isEn ? "Search" : "ค้นหา"}
         </button>
         <button
           type="button"
@@ -752,10 +874,10 @@ export function ExplorerLedger({
           aria-pressed={onlyLowCrowd}
           onClick={() => setOnlyLowCrowd((prev) => !prev)}
         >
-          เลี่ยงคนเยอะ (โล่ง)
+          {isEn ? "Avoid Crowds (Quiet)" : "เลี่ยงคนเยอะ (โล่ง)"}
         </button>
         <details className="quick-vibe-filter-dd">
-          <summary aria-label="เปิดเมนูตัวกรอง" title="เมนูตัวกรอง">
+          <summary aria-label={isEn ? "Open filters" : "เปิดเมนูตัวกรอง"} title={isEn ? "Filters" : "เมนูตัวกรอง"}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
@@ -765,18 +887,22 @@ export function ExplorerLedger({
           </summary>
           <div className="quick-vibe-filter-panel">
             <div className="quick-vibe-filter-group">
-              <span className="quick-vibe-filter-label">ฟีลและพื้นที่</span>
+              <span className="quick-vibe-filter-label">{isEn ? "Vibe & Setting" : "ฟีลและพื้นที่"}</span>
               <div className="chip-row">
                 {VIBE_CHIPS.map((v) => (
-                  <button key={v.key} type="button" className={`chip ${vibe === v.key ? "chip-ink-active" : ""}`} onClick={() => setVibe(v.key)}>{v.label}</button>
+                  <button key={v.key} type="button" className={`chip ${vibe === v.key ? "chip-ink-active" : ""}`} onClick={() => setVibe(v.key)}>
+                    {isEn ? v.labelEn : v.labelTh}
+                  </button>
                 ))}
               </div>
             </div>
             <div className="quick-vibe-filter-group">
-              <span className="quick-vibe-filter-label">ช่วงเวลา</span>
+              <span className="quick-vibe-filter-label">{isEn ? "Time Window" : "ช่วงเวลา"}</span>
               <div className="chip-row">
                 {TIME_SLOTS.map((t) => (
-                  <button key={t.key} type="button" className={`chip ${timeSlot === t.key ? "chip-ink-active" : ""}`} onClick={() => setTimeSlot(t.key)}>{t.label}</button>
+                  <button key={t.key} type="button" className={`chip ${timeSlot === t.key ? "chip-ink-active" : ""}`} onClick={() => setTimeSlot(t.key)}>
+                    {isEn ? t.labelEn : t.labelTh}
+                  </button>
                 ))}
               </div>
             </div>
@@ -785,10 +911,10 @@ export function ExplorerLedger({
       </form>
 
       {/* Surface District & Trip Planner Controls directly on / */}
-      <div className="explorer-toolbar" aria-label="ตัวกรองย่าน และจัดทริปอัตโนมัติ">
+      <div className="explorer-toolbar" aria-label={isEn ? "District filters and Auto Trip Planner" : "ตัวกรองย่าน และจัดทริปอัตโนมัติ"}>
         <div className="explorer-toolbar-row">
           <div className="explorer-toolbar-group">
-            <span className="explorer-toolbar-label">ย่านเชียงใหม่</span>
+            <span className="explorer-toolbar-label">{isEn ? "Districts" : "ย่านเชียงใหม่"}</span>
             <div className="chip-row">
               {DISTRICTS.map((d) => (
                 <button
@@ -797,7 +923,7 @@ export function ExplorerLedger({
                   className={`chip ${districtFilter === d ? "chip-active" : ""}`}
                   onClick={() => setDistrictFilter(d)}
                 >
-                  {d}
+                  {d === "ทุกย่าน" ? (isEn ? "All Areas" : "ทุกย่าน") : localizeDistrict(d, locale)}
                 </button>
               ))}
             </div>
@@ -806,7 +932,7 @@ export function ExplorerLedger({
 
         <div className="explorer-toolbar-row">
           <div className="explorer-toolbar-group">
-            <span className="explorer-toolbar-label">จัดทริปอัตโนมัติ</span>
+            <span className="explorer-toolbar-label">{isEn ? "Auto-Trip" : "จัดทริปอัตโนมัติ"}</span>
             <div className="chip-row">
               {TRIP_DURATIONS.filter((td) => td.hours > 0).map((td) => (
                 <button
@@ -815,7 +941,7 @@ export function ExplorerLedger({
                   className={`chip ${tripHours === td.hours ? "chip-active" : ""}`}
                   onClick={() => setTripHours(tripHours === td.hours ? 0 : td.hours)}
                 >
-                  {td.hours} ชม.
+                  {td.hours} {isEn ? "hr" : "ชม."}
                 </button>
               ))}
               {tripHours > 0 && (
@@ -824,7 +950,7 @@ export function ExplorerLedger({
                   className="chip"
                   onClick={() => setTripHours(0)}
                 >
-                  ปิดโหมดทริป
+                  {isEn ? "Close Trip" : "ปิดโหมดทริป"}
                 </button>
               )}
             </div>
@@ -834,22 +960,32 @@ export function ExplorerLedger({
 
       {/* Recommended Trip Itinerary Panel */}
       {tripHours > 0 && plannedTrip.length > 0 && (
-        <section className="trip-panel" aria-label="แผนการเที่ยวแบบเป็นทริป">
+        <section className="trip-panel" aria-label={isEn ? "Recommended Trip Itinerary" : "แผนการเที่ยวแบบเป็นทริป"}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.65rem" }}>
             <div style={{ display: "grid", gap: "0.25rem" }}>
               <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                 <RouteIcon style={{ color: "var(--terracotta)" }} />
                 <span>
-                  ทริปแนะนำ {tripHours} ชม. ({plannedTrip.length} จุดใกล้กันในเชียงใหม่)
+                  {isEn
+                    ? `Recommended ${tripHours}-Hr Trip (${plannedTrip.length} nearby stops)`
+                    : `ทริปแนะนำ ${tripHours} ชม. (${plannedTrip.length} จุดใกล้กันในเชียงใหม่)`}
                 </span>
               </h2>
               <div className="muted mono" style={{ fontSize: "0.78rem" }}>
-                งบทริป {tripHours} ชม. • เดินทางรวม ~{totalTravelMinutes} นาที • เวลาเที่ยวจริง {sightHours} ชม. {sightMins} นาที
+                {isEn
+                  ? `Budget ${tripHours} hr • Est. travel ~${totalTravelMinutes} min • Explore time ${sightHours} hr ${sightMins} min`
+                  : `งบทริป ${tripHours} ชม. • เดินทางรวม ~${totalTravelMinutes} นาที • เวลาเที่ยวจริง ${sightHours} ชม. ${sightMins} นาที`}
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
               <span className="pill pill-jade">
-                {env.recommendIndoor ? "คัดในร่มหลบฝุ่น PM2.5 และเลี่ยงหนาแน่น" : "เรียงตามระยะใกล้สุดและเลี่ยงหนาแน่น"}
+                {env.recommendIndoor
+                  ? isEn
+                    ? "Indoor PM2.5-safe & low-crowd sorted"
+                    : "คัดในร่มหลบฝุ่น PM2.5 และเลี่ยงหนาแน่น"
+                  : isEn
+                    ? "Sorted by nearest distance & low crowds"
+                    : "เรียงตามระยะใกล้สุดและเลี่ยงหนาแน่น"}
               </span>
               {tripGoogleMapsUrl && (
                 <a
@@ -858,7 +994,7 @@ export function ExplorerLedger({
                   rel="noopener noreferrer"
                   className="btn btn-outline btn-sm"
                 >
-                  <span>เปิดเส้นทางทริปใน Google Maps</span>
+                  <span>{isEn ? "Open Trip Route in Google Maps" : "เปิดเส้นทางทริปใน Google Maps"}</span>
                   <ExternalLinkIcon />
                 </a>
               )}
@@ -866,7 +1002,8 @@ export function ExplorerLedger({
           </div>
 
           <div className="trip-stops">
-            {plannedTrip.map(({ pulse, distanceFromPrevKm, travelMinutesFromPrev }, idx) => {
+            {plannedTrip.map(({ pulse: rawPulse, distanceFromPrevKm, travelMinutesFromPrev }, idx) => {
+              const pulse = localizePulse(rawPulse, locale);
               const code = cardPasses[pulse.id];
               const stopCrowdLevel =
                 pulse.crowdLevel ??
@@ -877,19 +1014,29 @@ export function ExplorerLedger({
                   <div style={{ display: "grid", gap: "0.3rem" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
                       <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-                        <span className="pill pill-terracotta mono">จุดที่ {idx + 1}</span>
-                        {stopCrowdMeta && (
-                          <span className={stopCrowdMeta.pillClass}>{stopCrowdMeta.label}</span>
+                        <span className="pill pill-terracotta mono">
+                          {isEn ? `Stop ${idx + 1}` : `จุดที่ ${idx + 1}`}
+                        </span>
+                        {stopCrowdMeta && stopCrowdLevel && (
+                          <span className={stopCrowdMeta.pillClass}>
+                            {localizeCrowdLabel(stopCrowdLevel, locale)}
+                          </span>
                         )}
                       </div>
                       <span className="mono muted" style={{ fontSize: "0.75rem" }}>
                         {pulse.startsAt}–{pulse.endsAt}
-                        {idx > 0 ? ` • +${distanceFromPrevKm} กม. • ~${travelMinutesFromPrev} นาที` : ""}
+                        {idx > 0
+                          ? isEn
+                            ? ` • +${distanceFromPrevKm} km • ~${travelMinutesFromPrev} min`
+                            : ` • +${distanceFromPrevKm} กม. • ~${travelMinutesFromPrev} นาที`
+                          : ""}
                       </span>
                     </div>
                     <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{pulse.title}</div>
                     <div className="muted" style={{ fontSize: "0.8rem" }}>
-                      {pulse.district} • {pulse.setting === "indoor" ? "ในร่ม" : "กลางแจ้ง"} • ★ {pulse.googleRating?.toFixed(1) ?? "4.8"}
+                      {localizeDistrict(pulse.district, locale)} •{" "}
+                      {pulse.setting === "indoor" ? (isEn ? "Indoor" : "ในร่ม") : isEn ? "Outdoor" : "กลางแจ้ง"} • ★{" "}
+                      {pulse.googleRating?.toFixed(1) ?? "4.8"}
                     </div>
                     <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--jade)" }}>
                       {pulse.passPerk}
@@ -911,7 +1058,15 @@ export function ExplorerLedger({
                         disabled={claimingId === pulse.id}
                       >
                         <TicketIcon width={13} height={13} />
-                        <span>{claimingId === pulse.id ? "กำลังออก..." : "รับ Pass จุดนี้"}</span>
+                        <span>
+                          {claimingId === pulse.id
+                            ? isEn
+                              ? "Issuing..."
+                              : "กำลังออก..."
+                            : isEn
+                              ? "Claim Pass"
+                              : "รับ Pass จุดนี้"}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -926,23 +1081,32 @@ export function ExplorerLedger({
       <section style={{ display: "grid", gap: "0.85rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title">
-            สถานที่ &amp; กิจกรรมแนะนำ ({filtered.length}/{pulses.length})
+            {isEn
+              ? `Curated Hidden Gems (${filtered.length}/${pulses.length})`
+              : `สถานที่ & กิจกรรมแนะนำ (${filtered.length}/${pulses.length})`}
           </h2>
           <span className="muted" style={{ fontSize: "0.84rem" }}>
-            พร้อมคะแนนรีวิว Google Maps และสิทธิ์ Pass ใช้ครั้งเดียว
+            {isEn
+              ? "With Google Maps ratings & single-use Pass perks"
+              : "พร้อมคะแนนรีวิว Google Maps และสิทธิ์ Pass ใช้ครั้งเดียว"}
           </span>
         </div>
 
         {filtered.length === 0 ? (
           <div className="sheet sheet-pad muted" style={{ textAlign: "center", display: "grid", gap: "0.75rem", justifyItems: "center" }}>
-            <span>ไม่พบพิกัดลับที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน</span>
+            <span>
+              {isEn
+                ? "No Hidden Gems match your selected time, district, or keywords. Try adjusting the filters above."
+                : "ไม่พบพิกัดลับที่ตรงกับเงื่อนไขเวลา ย่าน หรือคำค้นหา ลองปรับตัวกรองด้านบน"}
+            </span>
             <button type="button" className="btn btn-outline btn-sm" onClick={resetFilters}>
-              ล้างตัวกรอง
+              {isEn ? "Reset Filters" : "ล้างตัวกรอง"}
             </button>
           </div>
         ) : (
           <div className="pulse-grid">
-            {filtered.map((pulse) => {
+            {filtered.map((rawPulse) => {
+              const pulse = localizePulse(rawPulse, locale);
               const remaining = Math.max(0, pulse.maxPasses - pulse.claimedPasses);
               const code = cardPasses[pulse.id];
               const err = cardErrors[pulse.id];
@@ -963,9 +1127,15 @@ export function ExplorerLedger({
                       />
                       <div className="pulse-media-badges">
                         <span className={`media-tag ${pulse.setting === "indoor" ? "media-tag-jade" : "media-tag-amber"}`}>
-                          {pulse.setting === "indoor" ? "ในร่ม (Indoor)" : "กลางแจ้ง"}
+                          {pulse.setting === "indoor"
+                            ? isEn
+                              ? "Indoor"
+                              : "ในร่ม (Indoor)"
+                            : isEn
+                              ? "Outdoor"
+                              : "กลางแจ้ง"}
                         </span>
-                        <span className="media-tag">{CATEGORY_TH[pulse.category]}</span>
+                        <span className="media-tag">{localizeCategory(pulse.category, locale)}</span>
                       </div>
                     </div>
 
@@ -975,7 +1145,7 @@ export function ExplorerLedger({
                           {pulse.title}
                         </h3>
                         <span className="mono" style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--ink-2)", whiteSpace: "nowrap" }}>
-                          {remaining}/{pulse.maxPasses} เหลือ
+                          {remaining}/{pulse.maxPasses} {isEn ? "left" : "เหลือ"}
                         </span>
                       </div>
 
@@ -986,23 +1156,27 @@ export function ExplorerLedger({
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.4rem", fontSize: "0.78rem", color: "var(--ink-2)" }}>
                         <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
                           <MapPinIcon />
-                          <span>{pulse.district}</span>
+                          <span>{localizeDistrict(pulse.district, locale)}</span>
                         </span>
                         <span className="mono">
                           {pulse.startsAt}–{pulse.endsAt}
                         </span>
                       </div>
 
-                      {crowdMeta && (
+                      {crowdMeta && crowdLevel && (
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.4rem", flexWrap: "wrap" }}>
                           <span className="muted" style={{ fontSize: "0.74rem" }}>
-                            คาดการณ์บรรยากาศย่าน
+                            {isEn ? "Area crowd forecast" : "คาดการณ์บรรยากาศย่าน"}
                           </span>
                           <span
                             className={crowdMeta.pillClass}
-                            title="คาดการณ์ความหนาแน่นจากสภาพจราจร ช่วงเวลา และยอด Pass"
+                            title={
+                              isEn
+                                ? "Estimated from live traffic, peak hours, and Pass activity"
+                                : "คาดการณ์ความหนาแน่นจากสภาพจราจร ช่วงเวลา และยอด Pass"
+                            }
                           >
-                            {crowdMeta.label}
+                            {localizeCrowdLabel(crowdLevel, locale)}
                           </span>
                         </div>
                       )}
@@ -1019,7 +1193,9 @@ export function ExplorerLedger({
                         >
                           <StarIcon style={{ color: "#d97706" }} />
                           <span className="mono">{(pulse.googleRating ?? 4.8).toFixed(1)}</span>
-                          <span>({pulse.googleReviewCount ?? 120} รีวิว Google)</span>
+                          <span>
+                            ({pulse.googleReviewCount ?? 120} {isEn ? "Google reviews" : "รีวิว Google"})
+                          </span>
                         </button>
 
                         {pulse.googleMapsUrl && (
@@ -1064,7 +1240,15 @@ export function ExplorerLedger({
                         disabled={claimingId === pulse.id || remaining === 0}
                       >
                         <TicketIcon width={13} height={13} />
-                        <span>{claimingId === pulse.id ? "กำลังออก..." : "รับ Pass"}</span>
+                        <span>
+                          {claimingId === pulse.id
+                            ? isEn
+                              ? "Issuing..."
+                              : "กำลังออก..."
+                            : isEn
+                              ? "Claim Pass"
+                              : "รับ Pass"}
+                        </span>
                       </button>
                     </div>
 
@@ -1074,7 +1258,7 @@ export function ExplorerLedger({
                           {code}
                         </span>
                         <Link href={`/host?code=${code}`} className="btn btn-jade btn-sm">
-                          <span>เช็กอิน Host</span>
+                          <span>{isEn ? "Host Check-in" : "เช็กอิน Host"}</span>
                           <ArrowRightIcon />
                         </Link>
                       </div>
@@ -1090,10 +1274,11 @@ export function ExplorerLedger({
       </section>
 
       {(() => {
-        const confirmPulse = confirmClaimPulseId
+        const rawConfirmPulse = confirmClaimPulseId
           ? pulses.find((p) => p.id === confirmClaimPulseId)
           : null;
-        if (!confirmPulse) return null;
+        if (!rawConfirmPulse) return null;
+        const confirmPulse = localizePulse(rawConfirmPulse, locale);
         return (
           <div
             className="auth-modal-backdrop"
@@ -1103,18 +1288,30 @@ export function ExplorerLedger({
           >
             <div className="auth-modal-card sheet sheet-pad" onClick={(e) => e.stopPropagation()}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-                <h3 className="section-title">ยืนยันการรับสิทธิ์ Pass</h3>
-                <span className="pill pill-jade">1 สิทธิ์ / พิกัดลับ</span>
+                <h3 className="section-title">
+                  {isEn ? "Confirm Pass Claim" : "ยืนยันการรับสิทธิ์ Pass"}
+                </h3>
+                <span className="pill pill-jade">
+                  {isEn ? "1 Pass / Hidden Gem" : "1 สิทธิ์ / พิกัดลับ"}
+                </span>
               </div>
 
               <div className="sheet sheet-pad" style={{ background: "var(--bg)", display: "grid", gap: "0.35rem", fontSize: "0.85rem" }}>
-                <div><strong>สถานที่:</strong> {confirmPulse.title}</div>
-                <div><strong>ย่าน:</strong> {confirmPulse.district} · {confirmPulse.startsAt}–{confirmPulse.endsAt}</div>
-                <div><strong>สิทธิพิเศษ:</strong> {confirmPulse.passPerk}</div>
+                <div>
+                  <strong>{isEn ? "Hidden Gem:" : "สถานที่:"}</strong> {confirmPulse.title}
+                </div>
+                <div>
+                  <strong>{isEn ? "Area:" : "ย่าน:"}</strong> {localizeDistrict(confirmPulse.district, locale)} · {confirmPulse.startsAt}–{confirmPulse.endsAt}
+                </div>
+                <div>
+                  <strong>{isEn ? "Pass Perk:" : "สิทธิพิเศษ:"}</strong> {confirmPulse.passPerk}
+                </div>
               </div>
 
               <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--ink-2)" }}>
-                ต้องการใช้สิทธิ์รับ Pass ของพิกัดลับนี้ใช่หรือไม่? (จำกัด 1 สิทธิ์ต่อพิกัดลับ สูงสุด 5 Pass ต่อชั่วโมง และมีอายุใช้งาน 4 ชั่วโมง)
+                {isEn
+                  ? "Confirm claiming a single-use Pass for this Hidden Gem? (Limit 1 per Hidden Gem, max 5 Passes/hour, valid for 4 hours.)"
+                  : "ต้องการใช้สิทธิ์รับ Pass ของพิกัดลับนี้ใช่หรือไม่? (จำกัด 1 สิทธิ์ต่อพิกัดลับ สูงสุด 5 Pass ต่อชั่วโมง และมีอายุใช้งาน 4 ชั่วโมง)"}
               </p>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
@@ -1123,7 +1320,7 @@ export function ExplorerLedger({
                   className="btn btn-outline btn-sm"
                   onClick={() => setConfirmClaimPulseId(null)}
                 >
-                  ยกเลิก
+                  {isEn ? "Cancel" : "ยกเลิก"}
                 </button>
                 <button
                   type="button"
@@ -1134,7 +1331,7 @@ export function ExplorerLedger({
                     void claimPassFor(targetId);
                   }}
                 >
-                  ยืนยันรับ Pass
+                  {isEn ? "Confirm Claim Pass" : "ยืนยันรับ Pass"}
                 </button>
               </div>
             </div>
@@ -1144,7 +1341,10 @@ export function ExplorerLedger({
 
       <ExplorerAuthModal
         open={pendingClaimPulseId !== null}
-        pulseTitle={pulses.find((p) => p.id === pendingClaimPulseId)?.title}
+        pulseTitle={(() => {
+          const found = pulses.find((p) => p.id === pendingClaimPulseId);
+          return found ? localizePulse(found, locale).title : undefined;
+        })()}
         onClose={() => setPendingClaimPulseId(null)}
         onSuccess={() => {
           setIsAuthenticated(true);

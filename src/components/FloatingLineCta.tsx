@@ -1,22 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/lib/i18n";
 
 const LINE_OA_URL =
   process.env.NEXT_PUBLIC_LINE_OA_URL?.trim() || "https://line.me/R/ti/p/@303ehtcz";
 
 export function FloatingLineCta() {
+  const { isEn } = useLanguage();
   const [calloutHidden, setCalloutHidden] = useState(false);
 
+  const labelText = isEn ? "Chat for Hidden Gems on LINE OA" : "แชทหาพิกัดลับผ่าน LINE OA";
+
   return (
-    <div className="floating-line-wrap" aria-label="ทางลัดเข้าสู่ LINE Official Account">
+    <div
+      className="floating-line-wrap"
+      aria-label={isEn ? "LINE Official Account shortcut" : "ทางลัดเข้าสู่ LINE Official Account"}
+    >
       <a
         href={LINE_OA_URL}
         target="_blank"
         rel="noopener noreferrer"
         className="floating-line-btn"
-        aria-label="แชทหาพิกัดลับผ่าน LINE OA"
-        title="เปิด LINE OA"
+        aria-label={labelText}
+        title={isEn ? "Open LINE OA" : "เปิด LINE OA"}
       >
         <svg
           width="28"
@@ -53,13 +60,13 @@ export function FloatingLineCta() {
             rel="noopener noreferrer"
             className="floating-line-callout-link"
           >
-            แชทหาพิกัดลับผ่าน LINE OA
+            {labelText}
           </a>
           <button
             type="button"
             className="floating-line-close"
             onClick={() => setCalloutHidden(true)}
-            aria-label="ซ่อนข้อความ LINE OA"
+            aria-label={isEn ? "Hide LINE OA tip" : "ซ่อนข้อความ LINE OA"}
           >
             ×
           </button>

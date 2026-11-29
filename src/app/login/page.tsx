@@ -4,68 +4,84 @@ import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRightIcon, ShieldCheckIcon, StoreIcon, TicketIcon } from "@/components/Icons";
+import { useLanguage } from "@/lib/i18n";
+import { localizeApiError } from "@/lib/i18n-pulses";
 import { SessionUser } from "@/types/domain";
 
 interface QuickFillOption {
-  label: string;
+  labelTh: string;
+  labelEn: string;
   roleTag: string;
   pillClass: string;
   username: string;
   password: string;
-  description: string;
+  descriptionTh: string;
+  descriptionEn: string;
 }
 
 const EXPLORER_TEST_ACCOUNTS: QuickFillOption[] = [
   {
-    label: "Ploy (นิมมาน)",
+    labelTh: "Ploy (นิมมาน)",
+    labelEn: "Ploy (Nimman)",
     roleTag: "Explorer 1",
     pillClass: "pill-jade",
     username: "explorer1",
     password: "pass2026",
-    description: "บัญชีนักท่องเที่ยวทดสอบ #1 — กดรับ Pass ได้ทันที (1 สิทธิ์/พิกัดลับ)",
+    descriptionTh: "บัญชีนักท่องเที่ยวทดสอบ #1 — กดรับ Pass ได้ทันที (1 สิทธิ์/พิกัดลับ)",
+    descriptionEn: "Demo Explorer #1 — Claim single-use Passes immediately (1 per Hidden Gem)",
   },
   {
-    label: "Ton (คูเมือง)",
+    labelTh: "Ton (คูเมือง)",
+    labelEn: "Ton (Old City)",
     roleTag: "Explorer 2",
     pillClass: "pill-jade",
     username: "explorer2",
     password: "pass2026",
-    description: "บัญชีนักท่องเที่ยวทดสอบ #2 — ใช้ทดสอบแยกสิทธิ์คนละบัญชีไม่ชนกัน",
+    descriptionTh: "บัญชีนักท่องเที่ยวทดสอบ #2 — ใช้ทดสอบแยกสิทธิ์คนละบัญชีไม่ชนกัน",
+    descriptionEn: "Demo Explorer #2 — Test separate per-account Pass entitlement",
   },
   {
-    label: "Mint (ช้างม่อย)",
+    labelTh: "Mint (ช้างม่อย)",
+    labelEn: "Mint (Chang Moi)",
     roleTag: "Explorer 3",
     pillClass: "pill-jade",
     username: "explorer3",
     password: "pass2026",
-    description: "บัญชีนักท่องเที่ยวทดสอบ #3 — ทดสอบ Rate Limit 5 Pass/ชั่วโมง",
+    descriptionTh: "บัญชีนักท่องเที่ยวทดสอบ #3 — ทดสอบ Rate Limit 5 Pass/ชั่วโมง",
+    descriptionEn: "Demo Explorer #3 — Test 5 Passes/hour rate limit guard",
   },
 ];
 
 const STAFF_TEST_ACCOUNTS: QuickFillOption[] = [
   {
-    label: "Chiang Mai City Admin",
+    labelTh: "Chiang Mai City Admin",
+    labelEn: "Chiang Mai City Admin",
     roleTag: "Admin",
     pillClass: "pill-terracotta",
     username: "admin",
     password: "admin2026",
-    description: "ดู Cost Meter, PDPA Audit Log, อนุมัติ Verified Host และสร้างพิกัดลับแทนทุก Host",
+    descriptionTh: "ดู Cost Meter, PDPA Audit Log, อนุมัติ Verified Host และสร้างพิกัดลับแทนทุก Host",
+    descriptionEn: "View Cost Meter, PDPA Audit Log, approve Verified Hosts, and manage Pulses",
   },
   {
-    label: "Nimman Soi 9 Slow Bar",
+    labelTh: "Nimman Soi 9 Slow Bar",
+    labelEn: "Nimman Soi 9 Slow Bar",
     roleTag: "Verified Host · Free",
     pillClass: "pill-jade",
     username: "nimman",
     password: "host2026",
-    description: "Host ที่รับรองแล้ว (แพ็กเกจ Free) — ทดสอบ Quota Gate 402 และอัปเกรด Pro/City Partner",
+    descriptionTh: "Host ที่รับรองแล้ว (แพ็กเกจ Free) — ทดสอบ Quota Gate 402 และอัปเกรด Pro/City Partner",
+    descriptionEn: "Verified Host (Free plan) — Test 402 Quota Gate and Pro/City Partner upgrades",
   },
   {
-    label: "Unverified Pop-up Account",
+    labelTh: "Unverified Pop-up Account",
+    labelEn: "Unverified Pop-up Account",
     roleTag: "Unverified Host",
     pillClass: "pill-amber",
     username: "demo",
     password: "demo2026",
-    description: "ทดสอบ Verified Gate 403 และส่งคำขอรับรอง Host ไปยังคิว Admin",
+    descriptionTh: "ทดสอบ Verified Gate 403 และส่งคำขอรับรอง Host ไปยังคิว Admin",
+    descriptionEn: "Test 403 Verified Gate and submit Host verification request to Admin queue",
   },
 ];
 
@@ -73,6 +89,7 @@ function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next");
+  const { locale, isEn } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
@@ -106,7 +123,7 @@ function LoginContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "เข้าสู่ระบบไม่สำเร็จ");
+        setError(localizeApiError(data.error, locale, "Sign-in failed."));
         return;
       }
 
@@ -129,7 +146,7 @@ function LoginContent() {
       router.push(destination);
       router.refresh();
     } catch {
-      setError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
+      setError(isEn ? "Cannot connect to server." : "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
     } finally {
       setLoading(false);
     }
@@ -138,9 +155,11 @@ function LoginContent() {
   return (
     <div style={{ maxWidth: "600px", margin: "1rem auto", display: "grid", gap: "1.25rem" }}>
       <section style={{ borderBottom: "1px solid var(--rule)", paddingBottom: "0.95rem" }}>
-        <h1 className="page-title">เข้าสู่ระบบ Painaidee_CNX</h1>
+        <h1 className="page-title">{isEn ? "Sign in to Painaidee_CNX" : "เข้าสู่ระบบ Painaidee_CNX"}</h1>
         <p className="lead" style={{ marginTop: "0.35rem" }}>
-          นักท่องเที่ยว (Explorer) สำรวจและค้นหาพิกัดลับได้ฟรีทันที — เข้าสู่ระบบเมื่อต้องการกดรับ Pass (ป้องกันการปั๊มสิทธิ์) หรือจัดการร้านค้าสำหรับ Host / Admin
+          {isEn
+            ? "Explorers discover Hidden Gems for free — sign in only to claim a Pass (anti-pumping guard) or manage Host / Admin venues."
+            : "นักท่องเที่ยว (Explorer) สำรวจและค้นหาพิกัดลับได้ฟรีทันที — เข้าสู่ระบบเมื่อต้องการกดรับ Pass (ป้องกันการปั๊มสิทธิ์) หรือจัดการร้านค้าสำหรับ Host / Admin"}
         </p>
       </section>
 
@@ -154,7 +173,7 @@ function LoginContent() {
               setError(null);
             }}
           >
-            เข้าสู่ระบบ
+            {isEn ? "Sign In" : "เข้าสู่ระบบ"}
           </button>
           <button
             type="button"
@@ -166,7 +185,7 @@ function LoginContent() {
               setError(null);
             }}
           >
-            สมัครบัญชี Explorer ใหม่
+            {isEn ? "Create Explorer Account" : "สมัครบัญชี Explorer ใหม่"}
           </button>
         </div>
 
@@ -174,12 +193,12 @@ function LoginContent() {
           {mode === "register" && (
             <div>
               <label className="field-label" htmlFor="login-display-name">
-                ชื่อแสดงผล (Display Name)
+                {isEn ? "Display Name" : "ชื่อแสดงผล (Display Name)"}
               </label>
               <input
                 id="login-display-name"
                 className="input"
-                placeholder="เช่น น้องมายด์ เชียงใหม่"
+                placeholder={isEn ? "e.g. Alex in Chiang Mai" : "เช่น น้องมายด์ เชียงใหม่"}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
@@ -188,7 +207,7 @@ function LoginContent() {
 
           <div>
             <label className="field-label" htmlFor="login-username">
-              ชื่อผู้ใช้ (Username)
+              {isEn ? "Username" : "ชื่อผู้ใช้ (Username)"}
             </label>
             <input
               id="login-username"
@@ -203,7 +222,7 @@ function LoginContent() {
 
           <div>
             <label className="field-label" htmlFor="login-password">
-              รหัสผ่าน (Password)
+              {isEn ? "Password" : "รหัสผ่าน (Password)"}
             </label>
             <input
               id="login-password"
@@ -226,15 +245,21 @@ function LoginContent() {
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.2rem" }}>
             <Link href="/" className="btn btn-outline">
-              กลับหน้าสำรวจพิกัดลับ
+              {isEn ? "Back to Explore" : "กลับหน้าสำรวจพิกัดลับ"}
             </Link>
             <button type="submit" className="btn btn-primary" disabled={loading}>
               <span>
                 {loading
-                  ? "กำลังตรวจสอบสิทธิ์..."
+                  ? isEn
+                    ? "Verifying..."
+                    : "กำลังตรวจสอบสิทธิ์..."
                   : mode === "register"
-                    ? "สมัครบัญชี Explorer"
-                    : "เข้าสู่ระบบ"}
+                    ? isEn
+                      ? "Create Explorer Account"
+                      : "สมัครบัญชี Explorer"
+                    : isEn
+                      ? "Sign In"
+                      : "เข้าสู่ระบบ"}
               </span>
               <ArrowRightIcon />
             </button>
@@ -247,9 +272,11 @@ function LoginContent() {
         <div style={{ padding: "0.85rem 1.15rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "1rem" }}>
             <TicketIcon />
-            <span>บัญชีทดสอบนักท่องเที่ยว (Explorer · 3 User)</span>
+            <span>{isEn ? "Demo Explorer Accounts (3 Users)" : "บัญชีทดสอบนักท่องเที่ยว (Explorer · 3 User)"}</span>
           </h2>
-          <span className="mono muted" style={{ fontSize: "0.76rem" }}>1 Pass / พิกัดลับ</span>
+          <span className="mono muted" style={{ fontSize: "0.76rem" }}>
+            {isEn ? "1 Pass / Hidden Gem" : "1 Pass / พิกัดลับ"}
+          </span>
         </div>
 
         <div style={{ display: "grid" }}>
@@ -268,10 +295,12 @@ function LoginContent() {
             >
               <div style={{ display: "grid", gap: "0.25rem", flex: "1 1 260px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: "0.9rem" }}>{acc.label}</strong>
+                  <strong style={{ fontSize: "0.9rem" }}>{isEn ? acc.labelEn : acc.labelTh}</strong>
                   <span className={`pill ${acc.pillClass}`}>{acc.roleTag}</span>
                 </div>
-                <div className="muted" style={{ fontSize: "0.8rem" }}>{acc.description}</div>
+                <div className="muted" style={{ fontSize: "0.8rem" }}>
+                  {isEn ? acc.descriptionEn : acc.descriptionTh}
+                </div>
                 <div className="mono muted" style={{ fontSize: "0.76rem" }}>
                   {acc.username} / {acc.password}
                 </div>
@@ -282,7 +311,7 @@ function LoginContent() {
                 className="btn btn-outline btn-sm"
                 onClick={() => handleQuickFill(acc)}
               >
-                กรอกบัญชีนี้
+                {isEn ? "Use Account" : "กรอกบัญชีนี้"}
               </button>
             </div>
           ))}
@@ -294,7 +323,7 @@ function LoginContent() {
         <div style={{ padding: "0.85rem 1.15rem", borderBottom: "1px solid var(--rule)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "1rem" }}>
             <ShieldCheckIcon />
-            <span>บัญชีทดสอบร้านค้าและแอดมิน (Host / Admin)</span>
+            <span>{isEn ? "Host & Admin Test Accounts" : "บัญชีทดสอบร้านค้าและแอดมิน (Host / Admin)"}</span>
           </h2>
           <span className="mono muted" style={{ fontSize: "0.76rem" }}>HMAC-SHA256 HttpOnly Cookie</span>
         </div>
@@ -316,10 +345,12 @@ function LoginContent() {
               <div style={{ display: "grid", gap: "0.25rem", flex: "1 1 260px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
                   <StoreIcon width={14} height={14} />
-                  <strong style={{ fontSize: "0.9rem" }}>{acc.label}</strong>
+                  <strong style={{ fontSize: "0.9rem" }}>{isEn ? acc.labelEn : acc.labelTh}</strong>
                   <span className={`pill ${acc.pillClass}`}>{acc.roleTag}</span>
                 </div>
-                <div className="muted" style={{ fontSize: "0.8rem" }}>{acc.description}</div>
+                <div className="muted" style={{ fontSize: "0.8rem" }}>
+                  {isEn ? acc.descriptionEn : acc.descriptionTh}
+                </div>
                 <div className="mono muted" style={{ fontSize: "0.76rem" }}>
                   {acc.username} / {acc.password}
                 </div>
@@ -330,7 +361,7 @@ function LoginContent() {
                 className="btn btn-outline btn-sm"
                 onClick={() => handleQuickFill(acc)}
               >
-                กรอกบัญชีนี้
+                {isEn ? "Use Account" : "กรอกบัญชีนี้"}
               </button>
             </div>
           ))}
@@ -340,9 +371,14 @@ function LoginContent() {
   );
 }
 
+function LoginFallback() {
+  const { isEn } = useLanguage();
+  return <div className="sheet sheet-pad">{isEn ? "Loading sign-in page..." : "กำลังโหลดหน้าเข้าสู่ระบบ..."}</div>;
+}
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="sheet sheet-pad">กำลังโหลดหน้าเข้าสู่ระบบ...</div>}>
+    <Suspense fallback={<LoginFallback />}>
       <LoginContent />
     </Suspense>
   );

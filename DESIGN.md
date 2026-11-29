@@ -176,7 +176,7 @@ Sharp architectural corners across the system: `4px` on pills and meter tracks, 
 - **Focus:** Border transitions to `#c84b31` with a `2px solid #c84b31` (`2px` offset) `:focus-visible` ring.
 
 ### Navigation
-- Sticky `54px` top bar (`#ffffff`) with `1px solid #d8d2c6` bottom rule, dark square brand mark, and 3 route links highlighting the active page with `#f5f3ee` fill and `#b6ae9e` border.
+- Sticky `54px` top bar (`#ffffff`) with `1px solid #d8d2c6` bottom rule, dark square brand mark, route links highlighting the active page with `#f5f3ee` fill and `#b6ae9e` border, and a compact `1.5px`-stroke Globe + `TH | EN` segmented language toggle (far right on desktop; right edge of brand row on mobile `<= 760px` to preserve bar height and zero horizontal overflow).
 
 ## Do's and Don'ts
 

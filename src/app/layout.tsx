@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anuphan, JetBrains_Mono } from "next/font/google";
 import { FloatingLineCta } from "@/components/FloatingLineCta";
 import { TopNav } from "@/components/TopNav";
+import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -38,9 +39,11 @@ export default function RootLayout({
   return (
     <html lang="th" className={`${anuphan.variable} ${jetbrainsMono.variable}`}>
       <body>
-        <TopNav />
-        <main className="container">{children}</main>
-        <FloatingLineCta />
+        <LanguageProvider>
+          <TopNav />
+          <main className="container">{children}</main>
+          <FloatingLineCta />
+        </LanguageProvider>
       </body>
     </html>
   );

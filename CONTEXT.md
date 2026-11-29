@@ -12,7 +12,7 @@ _Avoid_: User, tourist, customer
 A verified local organizer, venue owner, or community group that publishes activities or places in Chiang Mai.
 _Avoid_: Merchant, vendor, admin, partner
 
-**Pulse** *(UI display: พิกัดลับ)*:
+**Pulse** *(UI display: พิกัดลับ / Hidden Gems)*:
 A real-time or time-bound local event, activity, or venue highlight published by a Host for Explorers to visit.
 _Avoid_: Post, listing, ad, promotion
 

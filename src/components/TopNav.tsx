@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ActivityIcon, CompassIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
+import { ActivityIcon, CompassIcon, GlobeIcon, ShieldCheckIcon, StoreIcon } from "@/components/Icons";
+import { useLanguage } from "@/lib/i18n";
 import { SessionUser } from "@/types/domain";
 
 export function TopNav() {
   const pathname = usePathname();
   const router = useRouter();
+  const { isEn, toggleLocale } = useLanguage();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -62,14 +64,14 @@ export function TopNav() {
           <span>Painaidee_CNX</span>
         </Link>
 
-        <nav className="nav-links" aria-label="Primary navigation">
+        <nav className="nav-links" aria-label={isEn ? "Primary navigation" : "เมนูหลัก"}>
           <Link
             href="/"
             className={`nav-link ${pathname === "/" ? "nav-link-active" : ""}`}
             aria-current={pathname === "/" ? "page" : undefined}
           >
             <CompassIcon width={15} height={15} />
-            <span>สำรวจพิกัดลับ</span>
+            <span>{isEn ? "Explore" : "สำรวจพิกัดลับ"}</span>
           </Link>
 
           <Link
@@ -78,7 +80,7 @@ export function TopNav() {
             aria-current={pathname === "/dashboard" ? "page" : undefined}
           >
             <ActivityIcon width={15} height={15} />
-            <span>แดชบอร์ดเรียลไทม์</span>
+            <span>{isEn ? "Dashboard" : "แดชบอร์ดเรียลไทม์"}</span>
           </Link>
 
           {user ? (
@@ -90,7 +92,7 @@ export function TopNav() {
                   aria-current={pathname === "/host" ? "page" : undefined}
                 >
                   <StoreIcon width={15} height={15} />
-                  <span>พอร์ทัลร้านค้า</span>
+                  <span>{isEn ? "Host Portal" : "พอร์ทัลร้านค้า"}</span>
                 </Link>
               )}
 
@@ -121,7 +123,7 @@ export function TopNav() {
                 onClick={handleLogout}
                 disabled={loggingOut}
               >
-                {loggingOut ? "..." : "ออกจากระบบ"}
+                {loggingOut ? "..." : isEn ? "Sign Out" : "ออกจากระบบ"}
               </button>
             </>
           ) : (
@@ -132,10 +134,22 @@ export function TopNav() {
               aria-current={pathname === "/login" ? "page" : undefined}
             >
               <StoreIcon width={15} height={15} />
-              <span>เข้าสู่ระบบ</span>
+              <span>{isEn ? "Sign In" : "เข้าสู่ระบบ"}</span>
             </Link>
           )}
         </nav>
+
+        <button
+          type="button"
+          className="lang-toggle"
+          onClick={toggleLocale}
+          aria-label={isEn ? "Switch language to Thai" : "เปลี่ยนภาษาเป็นภาษาอังกฤษ"}
+          title={isEn ? "Switch to Thai (ภาษาไทย)" : "Switch to English"}
+        >
+          <GlobeIcon width={14} height={14} />
+          <span className={`lang-opt ${!isEn ? "lang-opt-active" : ""}`}>TH</span>
+          <span className={`lang-opt ${isEn ? "lang-opt-active" : ""}`}>EN</span>
+        </button>
       </div>
     </header>
   );

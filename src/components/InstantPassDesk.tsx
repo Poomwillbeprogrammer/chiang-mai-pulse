@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { ExplorerAuthModal } from "@/components/ExplorerAuthModal";
 import { ArrowRightIcon, CopyIcon, ShuffleIcon, TicketIcon } from "@/components/Icons";
+import { useLanguage } from "@/lib/i18n";
+import { localizeApiError, localizeDistrict, localizePulse } from "@/lib/i18n-pulses";
 import { Pulse } from "@/types/domain";
 
 export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
+  const { locale, isEn } = useLanguage();
   const available = pulses.filter((p) => p.claimedPasses < p.maxPasses);
   const [selectedId, setSelectedId] = useState(available[0]?.id ?? "");
   const [loading, setLoading] = useState(false);
@@ -20,6 +23,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
   const [error, setError] = useState<string | null>(null);
 
   const selectedPulse = available.find((p) => p.id === selectedId) ?? available[0];
+  const localizedSelected = selectedPulse ? localizePulse(selectedPulse, locale) : undefined;
 
   function shufflePulse() {
     if (available.length <= 1) return;
@@ -51,16 +55,17 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
         return;
       }
       if (!res.ok) {
-        setError(data.error ?? "ไม่สามารถออก Pass ได้");
+        setError(localizeApiError(data.error, locale, "Failed to issue Pass."));
       } else {
+        const matchedPulse = localizePulse(data.pulse as Pulse, locale);
         setIssued({
           signature: data.pass.signature,
-          pulseTitle: data.pulse.title,
-          passPerk: data.pulse.passPerk,
+          pulseTitle: matchedPulse.title,
+          passPerk: matchedPulse.passPerk,
         });
       }
     } catch {
-      setError("เชื่อมต่อ API ไม่สำเร็จ");
+      setError(isEn ? "Failed to connect to API." : "เชื่อมต่อ API ไม่สำเร็จ");
     } finally {
       setLoading(false);
     }
@@ -91,17 +96,17 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.65rem", minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h2 className="section-title" style={{ fontSize: "1.25rem" }}>
-            สุ่มที่เที่ยว &amp; รับ Pass ด่วน
+            {isEn ? "Random Pick & Instant Pass" : "สุ่มที่เที่ยว & รับ Pass ด่วน"}
           </h2>
           <button type="button" className="btn btn-outline btn-sm" onClick={shufflePulse}>
             <ShuffleIcon />
-            <span>สุ่มพิกัดลับ</span>
+            <span>{isEn ? "Surprise Me" : "สุ่มพิกัดลับ"}</span>
           </button>
         </div>
 
         <div style={{ minWidth: 0 }}>
           <label className="field-label" htmlFor="instant-pulse-select">
-            เลือกพื้นที่ / พิกัดลับที่ต้องการ
+            {isEn ? "Choose an area / Hidden Gem" : "เลือกพื้นที่ / พิกัดลับที่ต้องการ"}
           </label>
           <select
             id="instant-pulse-select"
@@ -109,18 +114,21 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
           >
-            {available.map((p) => (
-              <option key={p.id} value={p.id}>
-                [{p.district}] {p.title}
-              </option>
-            ))}
+            {available.map((p) => {
+              const lp = localizePulse(p, locale);
+              return (
+                <option key={p.id} value={p.id}>
+                  [{localizeDistrict(p.district, locale)}] {lp.title}
+                </option>
+              );
+            })}
           </select>
         </div>
 
-        {selectedPulse && (
+        {localizedSelected && (
           <div style={{ padding: "0.55rem 0.75rem", background: "var(--bg)", border: "1px solid var(--rule)", borderRadius: "6px", fontSize: "0.84rem" }}>
-            <span className="muted">สิทธิ์พิเศษ Pass: </span>
-            <strong style={{ color: "var(--ink)" }}>{selectedPulse.passPerk}</strong>
+            <span className="muted">{isEn ? "Pass Perk: " : "สิทธิ์พิเศษ Pass: "}</span>
+            <strong style={{ color: "var(--ink)" }}>{localizedSelected.passPerk}</strong>
           </div>
         )}
       </div>
@@ -134,7 +142,15 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
           disabled={loading || !selectedPulse}
         >
           <TicketIcon />
-          <span>{loading ? "กำลังลงลายเซ็น HMAC..." : "ออกรหัส Pass รับสิทธิ์"}</span>
+          <span>
+            {loading
+              ? isEn
+                ? "Signing HMAC Pass..."
+                : "กำลังลงลายเซ็น HMAC..."
+              : isEn
+                ? "Claim Instant Pass"
+                : "ออกรหัส Pass รับสิทธิ์"}
+          </span>
         </button>
 
         {issued && (
@@ -145,7 +161,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
               </span>
               <button type="button" className="btn btn-outline btn-sm" onClick={copyCode}>
                 <CopyIcon />
-                <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
+                <span>{copied ? (isEn ? "Copied" : "คัดลอกแล้ว") : isEn ? "Copy" : "คัดลอก"}</span>
               </button>
             </div>
             <div className="mono" style={{ fontSize: "1.35rem", fontWeight: 700, letterSpacing: "0.06em", margin: "0.3rem 0" }}>
@@ -154,7 +170,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
             <div style={{ fontSize: "0.8rem", color: "var(--ink-2)" }}>{issued.pulseTitle}</div>
             <div style={{ marginTop: "0.5rem" }}>
               <Link href={`/host?code=${issued.signature}`} className="btn btn-jade btn-sm">
-                <span>นำไปเช็กอินที่พอร์ทัลร้านค้า</span>
+                <span>{isEn ? "Check in at Host Portal" : "นำไปเช็กอินที่พอร์ทัลร้านค้า"}</span>
                 <ArrowRightIcon />
               </Link>
             </div>
@@ -166,7 +182,7 @@ export function InstantPassDesk({ pulses }: { pulses: Pulse[] }) {
 
       <ExplorerAuthModal
         open={authModalOpen}
-        pulseTitle={selectedPulse?.title}
+        pulseTitle={localizedSelected?.title}
         onClose={() => setAuthModalOpen(false)}
         onSuccess={() => {
           setAuthModalOpen(false);
