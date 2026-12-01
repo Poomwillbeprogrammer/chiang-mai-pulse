@@ -1,4 +1,3 @@
-import { GoogleGenAI } from "@google/genai";
 import { computeDistanceKm } from "@/lib/security";
 import {
   computeHybridCrowdScore,
@@ -35,7 +34,7 @@ interface RankInput {
 interface RankResult {
   ranked: RankedPulse[];
   usedLlm: boolean;
-  provider: "groq" | "gemini" | "deterministic";
+  provider: "groq" | "deterministic";
   estimatedTokens: number;
 }
 
@@ -401,7 +400,7 @@ function scorePulseCandidate(params: {
  * Context-Aware AI Matcher:
  * 1) Computes distances & travel times strictly in RAM (never stores Explorer GPS).
  * 2) Uses Per-District PM2.5 + Hybrid Crowd Dispersion + ethical Featured Host boost.
- * 3) Tries Groq Free Tier (llama-3.1-8b-instant, 0 THB) -> Gemini Flash-Lite -> Deterministic fallback.
+ * 3) Tries Groq Free Tier (llama-3.1-8b-instant, 0 THB) -> Deterministic fallback.
  */
 export async function rankPulses({
   lat,
@@ -540,37 +539,6 @@ export async function rankPulses({
             estimatedTokens: 320,
           };
         }
-      }
-    } catch {
-      // Fall through to Gemini / deterministic
-    }
-  }
-
-  // 2) Fallback to Gemini Flash-Lite if configured
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  if (geminiKey) {
-    try {
-      const ai = new GoogleGenAI({ apiKey: geminiKey });
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Gemini timeout")), 3500)
-      );
-
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model: "gemini-2.5-flash-lite",
-          contents: prompt,
-        }),
-        timeoutPromise,
-      ]);
-
-      const geminiRanked = parseLlmTop3(response.text?.trim() ?? "", candidates, env);
-      if (geminiRanked.length > 0) {
-        return {
-          ranked: geminiRanked,
-          usedLlm: true,
-          provider: "gemini",
-          estimatedTokens: 320,
-        };
       }
     } catch {
       // Fall through to deterministic

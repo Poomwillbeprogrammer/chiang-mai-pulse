@@ -237,7 +237,7 @@ create table if not exists telemetry_events (
 
 ### 5.2 Groq Free Tier Primary / Gemini Flash-Lite Fallback Ranking
 - **Primary**: **Groq Free Tier (`llama-3.1-8b-instant`, 0 THB)** when `GROQ_API_KEY` is set → **0 THB/month (`0 THB/Explorer`)**.
-- **Secondary Fallback**: **Gemini 2.5 Flash-Lite (`gemini-2.5-flash-lite`, ~14.5 THB/mo)** when `GEMINI_API_KEY` is set.
+- **Fallback**: Deterministic ranking & Thai reason generator when `GROQ_API_KEY` is unset or times out (> 3.5s).
 - **Deterministic Fallback**: If keys are missing, time out, or error, return the Top 3 (or multi-stop Trip via `buildLineTrip`) from the deterministic pre-filter with template Thai reasons. **The bot must never fail.**
 
 ### 5.3 Chiang Mai Dataset (`src/data/pulses.ts` + `src/data/hosts.ts`)

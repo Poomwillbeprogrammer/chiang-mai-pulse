@@ -70,7 +70,7 @@
      - `LINE_CHANNEL_ACCESS_TOKEN`
      - `GROQ_API_KEY` *(Primary AI — 0 THB)*
      - `PASS_HMAC_SECRET`
-     - *(Optional)* `GEMINI_API_KEY`, `TOMTOM_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+     - *(Optional)* `TOMTOM_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 2. **ตั้งค่า LINE Developers Console (`Messaging API`)**:
    - ตั้ง **Webhook URL**: `https://<your-vercel-domain>/api/line/webhook`
    - เปิด **Use webhook** → กด **Verify** (ต้องได้ `200 OK`)

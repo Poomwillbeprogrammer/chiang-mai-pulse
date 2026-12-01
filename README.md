@@ -32,7 +32,6 @@ Create `.env.local`:
 LINE_CHANNEL_ACCESS_TOKEN=your_line_token
 LINE_CHANNEL_SECRET=your_line_secret
 GROQ_API_KEY=your_groq_key
-GEMINI_API_KEY=your_gemini_key
 TOMTOM_API_KEY=your_tomtom_key
 PASS_HMAC_SECRET=your_random_secret
 ```

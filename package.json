@@ -9,7 +9,6 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@google/genai": "^0.12.0",
     "@line/bot-sdk": "^9.8.0",
     "@supabase/supabase-js": "^2.49.1",
     "@types/leaflet": "^1.9.23",

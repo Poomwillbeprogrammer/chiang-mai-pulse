@@ -201,13 +201,13 @@ ask_secret LINE_CHANNEL_ACCESS_TOKEN "Paste LINE_CHANNEL_ACCESS_TOKEN:"
 write_env LINE_CHANNEL_SECRET "$LINE_CHANNEL_SECRET"
 write_env LINE_CHANNEL_ACCESS_TOKEN "$LINE_CHANNEL_ACCESS_TOKEN"
 
-# ── Stage 2: Gemini API Key (Flash-Lite) ──────────────────────────────────
-stage "Google AI Studio: Gemini Flash-Lite API Key"
-say "Used for ranking Top 3 Pulses and generating 1-sentence Thai explanations."
-open_url "https://aistudio.google.com/apikey"
-step "Click 'Create API key' (or copy an existing key for your project)."
-ask_secret GEMINI_API_KEY "Paste GEMINI_API_KEY (or leave blank to use deterministic fallback):"
-write_env GEMINI_API_KEY "$GEMINI_API_KEY"
+# ── Stage 2: Groq API Key (Free Tier Primary AI) ─────────────────────────
+stage "Groq: Llama 3.1 8B Instant API Key"
+say "Used for ranking Top 3 Pulses and generating 1-sentence Thai explanations (0 THB Free Tier)."
+open_url "https://console.groq.com/keys"
+step "Click 'Create API Key' (or copy an existing key for your project)."
+ask_secret GROQ_API_KEY "Paste GROQ_API_KEY (or leave blank to use deterministic fallback):"
+write_env GROQ_API_KEY "$GROQ_API_KEY"
 
 # ── Stage 3: Pass HMAC Secret (Cyber / PDPA) ──────────────────────────────
 stage "Security: Pass & PDPA Hash HMAC Secret"
